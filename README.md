@@ -29,6 +29,10 @@ bookmark folders for the things you paste often. History stays in memory only: n
 - **Time zones.** A folder of clocks: each card shows a city's time now, or at a date and time you set in any
   zone, and pastes it, e.g. `3:30 PM Tue 9 Dec in New York (UTC−05:00)`.
 - **Color picker.** Grab the exact colour of any pixel on screen, as hex, RGB or HSL.
+- **Copy text from the screen** (Windows). Hold Ctrl and drag over text in any app, even text that can't
+  normally be selected, and it's copied. Arabic and other right-to-left text comes out in the right order.
+- **Ignore list.** Apps NotClip never touches: while one is in front, NotClip stops watching the keyboard and
+  mouse completely, and picks up again when you switch away. Games are added by themselves.
 
 Ctrl+Shift+V and other modifier combinations are never intercepted. On Windows, Ctrl+V in admin (elevated)
 windows is left alone unless NotClip itself runs as admin.
