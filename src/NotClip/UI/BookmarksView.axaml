@@ -1,0 +1,244 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:NotClip.UI"
+             x:Class="NotClip.UI.BookmarksView"
+             x:ClassModifier="internal">
+
+  <UserControl.Resources>
+    <!-- A file shown as a file: thumbnail for pictures/videos, otherwise a page icon with a type badge -->
+    <DataTemplate x:Key="FileTileLarge" x:DataType="ui:FilePreviewView">
+      <Panel>
+        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" IsVisible="{Binding HasThumbnail}" />
+        <Border Classes="playBadge" IsVisible="{Binding ShowPlay}">
+          <PathIcon Data="{StaticResource IconPlay}" />
+        </Border>
+        <StackPanel IsVisible="{Binding ShowTile}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+          <Panel Classes="fileIcon large" HorizontalAlignment="Center">
+            <PathIcon Classes="folderGlyph" Data="{StaticResource IconFolder}" IsVisible="{Binding IsFolder}" />
+            <Panel IsVisible="{Binding IsDocument}">
+              <Path Classes="filePage" Data="{StaticResource IconFilePage}" />
+              <Path Classes="fileFold" Data="{StaticResource IconFileFold}" />
+              <Border Classes="fileBadge" Background="{Binding BadgeBrush}">
+                <TextBlock Text="{Binding BadgeText}" />
+              </Border>
+            </Panel>
+          </Panel>
+          <TextBlock Classes="fileName" Text="{Binding Name}" />
+        </StackPanel>
+      </Panel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="FileTileSmall" x:DataType="ui:FilePreviewView">
+      <Border Classes="mosaicCell" ToolTip.Tip="{Binding Name}">
+        <Panel>
+          <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" IsVisible="{Binding HasThumbnail}" />
+          <Border Classes="playBadge small" IsVisible="{Binding ShowPlay}">
+            <PathIcon Data="{StaticResource IconPlay}" />
+          </Border>
+          <StackPanel IsVisible="{Binding ShowTile}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="3">
+            <Panel Classes="fileIcon small" HorizontalAlignment="Center">
+              <PathIcon Classes="folderGlyph" Data="{StaticResource IconFolder}" IsVisible="{Binding IsFolder}" />
+              <Panel IsVisible="{Binding IsDocument}">
+                <Path Classes="filePage" Data="{StaticResource IconFilePage}" />
+                <Path Classes="fileFold" Data="{StaticResource IconFileFold}" />
+                <Border Classes="fileBadge" Background="{Binding BadgeBrush}">
+                  <TextBlock Text="{Binding BadgeText}" />
+                </Border>
+              </Panel>
+            </Panel>
+            <TextBlock Classes="fileName small" Text="{Binding Name}" />
+          </StackPanel>
+        </Panel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Panel>
+      <Grid RowDefinitions="Auto,Auto,Auto,*">
+        <!-- Top bar: added toast · folder turntable · search. The two sides share the room equally, so the turntable
+             sits in the middle of the window whatever is beside it. -->
+        <Grid ColumnDefinitions="*,Auto,*">
+          <Border x:Name="AddedToast" Classes="addedToast" Opacity="0" VerticalAlignment="Center" HorizontalAlignment="Left">
+            <TextBlock x:Name="AddedToastText" />
+          </Border>
+
+          <StackPanel x:Name="TabsHost" Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,0">
+            <!-- Which folders are on the turntable: all, General only or Colour palettes only -->
+            <Button x:Name="TypeFilterButton" Classes="flat typeFilter" VerticalAlignment="Center" ToolTip.Tip="Show folders of one type" AutomationProperties.Name="Folder type filter">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock x:Name="TypeFilterText" VerticalAlignment="Center" />
+                <PathIcon Data="{StaticResource IconChevronRight}" Width="9" Height="9" RenderTransform="rotate(90deg)" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <!-- Lazy-susan folder turntable -->
+            <Panel x:Name="CarouselHost" Width="720" Height="48">
+              <Ellipse Classes="turntable" Height="26" VerticalAlignment="Bottom" Margin="40,0,40,-6" />
+              <ui:FolderCarousel x:Name="FolderCarousel">
+                <ui:FolderCarousel.OpacityMask>
+                  <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                    <GradientStop Offset="0" Color="#00000000" />
+                    <GradientStop Offset="0.1" Color="#FF000000" />
+                    <GradientStop Offset="0.9" Color="#FF000000" />
+                    <GradientStop Offset="1" Color="#00000000" />
+                  </LinearGradientBrush>
+                </ui:FolderCarousel.OpacityMask>
+              </ui:FolderCarousel>
+            </Panel>
+            <Button x:Name="NewFolderButton" Classes="flat shelfAdd" ToolTip.Tip="New folder" AutomationProperties.Name="New folder">
+              <PathIcon Data="{StaticResource IconPlus}" />
+            </Button>
+            <!-- Colour palette folders: pick a colour from the screen straight into the folder -->
+            <Button x:Name="PickColorButton" Classes="flat shelfAdd" IsVisible="False" ToolTip.Tip="Pick a colour from the screen into this palette" AutomationProperties.Name="Pick a colour into this palette">
+              <PathIcon Data="{StaticResource IconEyedropper}" />
+            </Button>
+            <!-- Time zone folders: add a zone from a searchable list -->
+            <Button x:Name="AddZoneButton" Classes="flat shelfAdd" IsVisible="False" ToolTip.Tip="Add a time zone to this folder" AutomationProperties.Name="Add a time zone">
+              <PathIcon Data="{StaticResource IconClock}" />
+            </Button>
+          </StackPanel>
+
+          <TextBox x:Name="SearchBox" Grid.Column="2" Classes="search" Watermark="Search all folders…" Width="220" HorizontalAlignment="Right">
+            <TextBox.InnerLeftContent>
+              <PathIcon Data="{StaticResource IconSearch}" Width="13" Height="13" Margin="10,0,0,0" Foreground="{StaticResource TextFaintBrush}" />
+            </TextBox.InnerLeftContent>
+          </TextBox>
+        </Grid>
+
+        <!-- Time zone folders: which moment the cards show (now, or a date and time you set) -->
+        <Border x:Name="TimeBar" Grid.Row="2" Classes="timeBar" IsVisible="False" HorizontalAlignment="Center" Margin="0,12,0,0">
+          <!-- Wraps onto a second line when the window is narrow (docked at a side) -->
+          <WrapPanel Classes="timeBarItems" Orientation="Horizontal">
+            <PathIcon Data="{StaticResource IconClock}" Width="13" Height="13" VerticalAlignment="Center" />
+            <TextBlock Classes="muted small" Text="Show times at" VerticalAlignment="Center" />
+            <Button x:Name="TimeNowButton" Classes="flat timeChoice" Content="Now" AutomationProperties.Name="Show the current time" />
+            <CalendarDatePicker x:Name="TimeDatePicker" Classes="timePick" AutomationProperties.Name="Date to compare" />
+            <TimePicker x:Name="TimeTimePicker" Classes="timePick" MinuteIncrement="5" AutomationProperties.Name="Time to compare" />
+            <TextBlock Classes="muted small" Text="in" VerticalAlignment="Center" />
+            <ComboBox x:Name="TimeZoneBox" Classes="timePick" MinWidth="130" AutomationProperties.Name="Time zone the set time is in" />
+          </WrapPanel>
+        </Border>
+
+        <!-- The slider -->
+        <Panel Grid.Row="3" Margin="0,14,0,0">
+          <ScrollViewer x:Name="CardScroller">
+            <ItemsControl x:Name="CardList">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="ui:DrawerCardView">
+                  <Button Classes="flat shelfCard" Classes.selected="{Binding IsSelected}" AutomationProperties.Name="{Binding Preview}" ToolTip.Tip="Click to paste · Ctrl+click to select">
+                    <Border Classes="shelfCardFace">
+                      <Grid RowDefinitions="Auto,*,Auto">
+                        <!-- Coloured type header -->
+                        <Border Background="{Binding HeaderBrush}" Padding="14,9,10,9">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="1">
+                              <TextBlock Classes="shelfKind" Text="{Binding KindTitle}" />
+                              <TextBlock Classes="shelfAge" Text="{Binding Age}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                              <StackPanel Classes="cardActions" Orientation="Horizontal" Spacing="4">
+                                <Button Classes="flat cardAction" Tag="select" IsVisible="{Binding CanPair}" ToolTip.Tip="Select to pair" AutomationProperties.Name="Select for pairing">
+                                  <PathIcon Data="{StaticResource IconCheck}" />
+                                </Button>
+                                <Button Classes="flat cardAction" Tag="edit" IsVisible="{Binding CanEdit}" ToolTip.Tip="Edit note" AutomationProperties.Name="Edit note">
+                                  <PathIcon Data="{StaticResource IconEdit}" />
+                                </Button>
+                                <Button Classes="flat cardAction" Tag="remove" ToolTip.Tip="Remove bookmark" AutomationProperties.Name="Remove bookmark">
+                                  <PathIcon Data="{StaticResource IconTrash}" />
+                                </Button>
+                              </StackPanel>
+                              <Border Classes="shelfNumber" IsVisible="{Binding HasNumber}">
+                                <TextBlock Text="{Binding NumberText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              </Border>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+
+                        <!-- Content -->
+                        <Panel Grid.Row="1">
+                          <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" IsVisible="{Binding HasThumbnail}" />
+                          <TextBlock Classes="cardText" Text="{Binding Body}" Margin="14,12,14,4" IsVisible="{Binding ShowBodyText}" />
+                          <StackPanel Classes="zoneFace" IsVisible="{Binding IsZone}">
+                            <TextBlock Classes="zoneCity" Text="{Binding ZoneCity}" />
+                            <TextBlock Classes="zoneTime" Text="{Binding ZoneTime}" />
+                            <TextBlock Classes="zoneDate" Text="{Binding ZoneDate}" />
+                            <TextBlock Classes="zoneYours" Text="{Binding ZoneYourTime}" />
+                            <TextBlock Classes="muted small" Text="{Binding ZoneDifference}" />
+                          </StackPanel>
+                          <Border Classes="swatchFace" Background="{Binding SwatchBrush}" IsVisible="{Binding IsSwatch}">
+                            <StackPanel VerticalAlignment="Bottom" Spacing="1">
+                              <TextBlock Classes="swatchHex" Text="{Binding SwatchHex}" Foreground="{Binding SwatchForeground}" />
+                              <TextBlock Classes="swatchHsl" Text="{Binding SwatchHsl}" Foreground="{Binding SwatchForeground}" />
+                            </StackPanel>
+                          </Border>
+                          <ContentControl Content="{Binding SingleFile}" ContentTemplate="{StaticResource FileTileLarge}" IsVisible="{Binding IsSingleFile}"
+                                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                          <Panel IsVisible="{Binding IsFileMosaic}" Margin="8,8,8,0">
+                            <ItemsControl ItemsSource="{Binding FilePreviews}" ItemTemplate="{StaticResource FileTileSmall}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <UniformGrid Columns="2" Rows="2" />
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <Border Classes="moreFiles" IsVisible="{Binding HasMoreFiles}">
+                              <TextBlock Text="{Binding MoreFilesText}" />
+                            </Border>
+                          </Panel>
+                        </Panel>
+
+                        <!-- Footer: details · folder -->
+                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="14,6,14,10">
+                          <TextBlock Classes="muted small" Text="{Binding Footer}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="{Binding FolderBrush}" VerticalAlignment="Center" />
+                            <TextBlock Classes="muted small" Text="{Binding FolderName}" MaxWidth="100" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                        </Grid>
+                      </Grid>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+
+          <!-- Pairing bar: shows while cards are selected -->
+          <Border x:Name="PairBar" Classes="pairBar" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource IconCheck}" Width="12" Height="12" VerticalAlignment="Center" />
+              <TextBlock x:Name="PairBarText" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <TextBlock x:Name="PairBarHint" Classes="muted small" VerticalAlignment="Center" />
+              <Button x:Name="PairButton" Classes="flat primary" Content="Pair into one" AutomationProperties.Name="Pair selected" />
+              <Button x:Name="PairCancel" Classes="flat ghost" Content="Cancel" AutomationProperties.Name="Cancel selection" />
+            </StackPanel>
+          </Border>
+
+          <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" IsVisible="False">
+            <PathIcon Data="{StaticResource IconStar}" Width="28" Height="28" Foreground="{StaticResource TextFaintBrush}" HorizontalAlignment="Center" />
+            <TextBlock x:Name="EmptyTitle" Classes="cardTitle" HorizontalAlignment="Center" />
+            <TextBlock x:Name="EmptyBody" Classes="muted small" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="360" />
+            <Button x:Name="ManageButton" Classes="flat link" Content="Save from history…" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Panel>
+      </Grid>
+
+      <!-- New folder: centred dialog over the page -->
+      <Panel x:Name="NewFolderOverlay" Classes="dialogScrim" IsVisible="False">
+        <Border x:Name="NewFolderDialog" Classes="newFolderDialog" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <StackPanel Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{StaticResource IconFolder}" Width="15" Height="15" Foreground="#FFB547" />
+              <TextBlock x:Name="DialogTitle" Classes="cardTitle" Text="New folder" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock x:Name="DialogMessage" Classes="muted small" TextWrapping="Wrap" IsVisible="False" />
+            <TextBox x:Name="NoteBox" Classes="noteEditor" IsVisible="False" AcceptsReturn="True" TextWrapping="Wrap" AutomationProperties.Name="Note text" />
+            <TextBox x:Name="NewFolderBox" Classes="search" Watermark="e.g. Regex, Maps links…" AutomationProperties.Name="New folder name" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button x:Name="NewFolderCancel" Classes="flat ghost" Content="Cancel" />
+              <Button x:Name="NewFolderCreate" Classes="flat primary" Content="Create" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Panel>
+  </Panel>
+</UserControl>

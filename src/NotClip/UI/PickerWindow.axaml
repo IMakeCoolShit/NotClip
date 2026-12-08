@@ -1,0 +1,84 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:NotClip.UI"
+        x:Class="NotClip.UI.PickerWindow"
+        x:ClassModifier="internal"
+        Title="NotClip"
+        SizeToContent="WidthAndHeight"
+        ShowInTaskbar="False"
+        Topmost="True"
+        CanResize="False"
+        WindowStartupLocation="Manual">
+
+  <Border x:Name="Tint" Classes="glassRoot fadeIn" Width="460" Opacity="0">
+    <StackPanel Margin="10">
+      <!-- Type to search · bookmarks -->
+      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+        <TextBox x:Name="SearchBox" Classes="search pickerSearch" AutomationProperties.Name="Search clipboard history">
+          <TextBox.InnerLeftContent>
+            <PathIcon Data="{StaticResource IconSearch}" Width="13" Height="13" Margin="10,0,0,0" Foreground="{StaticResource TextFaintBrush}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <Button x:Name="BookmarksEntry" Grid.Column="1" Classes="flat pickerBookmarks" Margin="8,0,0,0" Focusable="False"
+                AutomationProperties.Name="Bookmarks" ToolTip.Tip="Open bookmarks (Tab)">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <PathIcon Data="{StaticResource IconStar}" />
+            <TextBlock Text="Bookmarks" VerticalAlignment="Center" />
+            <TextBlock x:Name="BookmarksEntryCount" Classes="muted small" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <Panel x:Name="ListHost">
+        <ScrollViewer x:Name="Scroller" MaxHeight="358" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="ItemsList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="ui:PickerItemView">
+                <Button Classes="flat pickerItem" Classes.selected="{Binding IsSelected}" Focusable="False" Margin="0,0,0,1"
+                        AutomationProperties.Name="{Binding Preview}">
+                  <Grid ColumnDefinitions="22,Auto,*,Auto,Auto">
+                    <Border Classes="keycap" Padding="0,1" IsVisible="{Binding HasNumber}">
+                      <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" />
+                    </Border>
+                    <Border Grid.Column="1" Classes="pickerThumb" Margin="10,0,0,0" IsVisible="{Binding HasThumbnail}">
+                      <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                    </Border>
+                    <Border Grid.Column="1" Classes="pickerSwatch" Margin="10,0,0,0" Background="{Binding Swatch}" IsVisible="{Binding HasSwatch}" />
+                    <TextBlock Grid.Column="2" Classes="body" Text="{Binding Preview}" Margin="10,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Border Grid.Column="3" Classes="pickerTag" IsVisible="{Binding HasTag}">
+                      <TextBlock Text="{Binding Tag}" />
+                    </Border>
+                    <TextBlock Grid.Column="4" Classes="muted small" Text="{Binding When}" Margin="8,0,2,0" MinWidth="44" TextAlignment="Right" VerticalAlignment="Center" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <StackPanel x:Name="EmptyState" Spacing="4" Margin="6,8,6,10" VerticalAlignment="Center" IsVisible="False">
+          <TextBlock x:Name="EmptyTitle" Classes="body" />
+          <TextBlock x:Name="EmptyBody" Classes="muted small" TextWrapping="Wrap" />
+        </StackPanel>
+      </Panel>
+
+      <!-- More of the highlighted item than its row holds -->
+      <Border x:Name="PreviewPane" Classes="pickerPreview" Margin="0,8,0,0">
+        <TextBlock x:Name="PreviewText" Classes="small" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+      </Border>
+
+      <StackPanel Orientation="Horizontal" Margin="4,10,4,2" Spacing="5">
+        <Border Classes="keycap"><TextBlock Text="↑↓" /></Border>
+        <TextBlock Classes="muted small" Text="move" Margin="0,0,7,0" VerticalAlignment="Center" />
+        <Border Classes="keycap"><TextBlock Text="Enter" /></Border>
+        <TextBlock Classes="muted small" Text="paste" Margin="0,0,7,0" VerticalAlignment="Center" />
+        <Border Classes="keycap"><TextBlock Text="1-9" /></Border>
+        <TextBlock Classes="muted small" Text="quick" Margin="0,0,7,0" VerticalAlignment="Center" />
+        <Border Classes="keycap"><TextBlock Text="Tab" /></Border>
+        <TextBlock Classes="muted small" Text="bookmarks" Margin="0,0,7,0" VerticalAlignment="Center" />
+        <Border Classes="keycap"><TextBlock Text="Esc" /></Border>
+        <TextBlock Classes="muted small" Text="close" VerticalAlignment="Center" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

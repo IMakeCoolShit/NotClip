@@ -1,0 +1,8 @@
+#!/bin/sh
+# Pre-removal for notclip.
+#
+# This deliberately removes NOTHING from the user's home directory. Settings and bookmarks live in
+# ~/.config/NotClip and the user chose to keep them. Uninstalling is not deleting them.
+set -e
+
+exit 0

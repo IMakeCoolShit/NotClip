@@ -1,0 +1,118 @@
+name: Release
+
+# Pushing a version tag (v1.2.3) tests, builds both installers from that exact commit and publishes
+# them as a GitHub Release. Running it by hand (Actions > Release > Run workflow) does the same
+# without publishing, to check a build. The build scripts in build/ do the packaging, so a local
+# build and this one match.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      test_filter:
+        description: 'Run only the tests matching this dotnet test --filter (blank runs them all)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Generate icons
+        run: dotnet run --project tools/IconGen -c Release -- src/NotClip/Assets
+
+      # Tests run on their own so a hung test is named and stopped instead of stalling the job.
+      # The filter comes in through the environment, never pasted into the script.
+      - name: Test
+        shell: pwsh
+        env:
+          TEST_FILTER: ${{ inputs.test_filter }}
+        run: |
+          $filter = if ($env:TEST_FILTER) { @('--filter', $env:TEST_FILTER) } else { @() }
+          dotnet test tests/NotClip.Tests -c Release --blame-hang-timeout 2m --blame-hang-dump-type none --logger "console;verbosity=normal" @filter
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --version 6.5.4 -y --no-progress
+          }
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '' }
+          if ($version) { ./build/build-windows.ps1 -SkipTests -Version $version } else { ./build/build-windows.ps1 -SkipTests }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: artifacts/NotClip-*-setup.exe
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Generate icons
+        run: dotnet run --project tools/IconGen -c Release -- src/NotClip/Assets
+
+      - name: Test
+        env:
+          TEST_FILTER: ${{ inputs.test_filter }}
+        run: |
+          dotnet test tests/NotClip.Tests -c Release --blame-hang-timeout 2m --blame-hang-dump-type none --logger "console;verbosity=normal" ${TEST_FILTER:+--filter "$TEST_FILTER"}
+
+      - name: Build the packages
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            bash build/build-linux.sh --skip-tests --version "${GITHUB_REF_NAME#v}"
+          else
+            bash build/build-linux.sh --skip-tests
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: |
+            artifacts/notclip-*-linux-x64.tar.gz
+            artifacts/notclip_*_amd64.deb
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "NotClip ${GITHUB_REF_NAME#v}" \
+            --generate-notes

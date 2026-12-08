@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NotClip
+GenericName=Clipboard Manager
+Comment=Not another clipboard: paste modes, clipboard history and bookmarks
+Exec=/opt/notclip/NotClip
+Icon=notclip
+Terminal=false
+Categories=Utility;
+StartupWMClass=NotClip
+Keywords=clipboard;paste;history;bookmarks;colour;timezone;

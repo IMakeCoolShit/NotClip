@@ -1,0 +1,433 @@
+root = true
+
+###############################
+###############################
+# All files
+###############################
+###############################
+[*]
+indent_style = space
+indent_size = 4
+end_of_line = lf
+charset = utf-8
+trim_trailing_whitespace = true
+insert_final_newline = true
+max_line_length = 200
+
+
+
+
+###############################
+###############################
+# C# files
+###############################
+###############################
+[*.cs]
+
+####################
+# Styling
+####################
+
+# Usings — sort System.* first, no blank line between groups
+# Good:  using System; using System.Collections; using MyApp;
+# Bad:   using MyApp; using System;
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+
+# Braces — require braces for multi-line bodies; single-line bodies without braces are allowed.
+# Good:  if (x) { ... multi-line ... }
+# OK:    if (x) return;
+csharp_prefer_braces = when_multiline:warning
+csharp_new_line_before_open_brace = all
+
+# Namespace declarations — prefer file-scoped namespaces
+# Good:  namespace MyApp;
+# Bad:   namespace MyApp { ... }
+csharp_style_namespace_declarations = file_scoped:warning
+
+# var preferences — prefer var when type is obvious or elsewhere
+# Good:  var list = new List<string>();
+# OK:    List<string> list = GetItems();
+csharp_style_var_elsewhere = true:suggestion
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:error
+
+# this. qualification — do not prefix members with this.
+# Good:  _name = name;
+# Bad:   this._name = name;
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+dotnet_style_qualification_for_event = false:suggestion
+
+# Expression-bodied members — use => for simple single-line properties and methods
+# Good:  public string Name => _name;
+# Good:  public int Add(int a, int b) => a + b;
+csharp_style_expression_bodied_properties = true:suggestion
+csharp_style_expression_bodied_methods = when_on_single_line:suggestion
+
+# Primary constructors — prefer primary constructor syntax for DI
+# Good:  public class MyService(ILogger<MyService> logger);
+# Bad:   public class MyService { private readonly ILogger<MyService> _logger; public MyService(...) { _logger = logger; } }
+csharp_style_prefer_primary_constructors = true:error
+
+# Null checks — prefer '== null' over 'is null'
+# Good:  if (x == null)
+# Bad:   if (x is null)
+dotnet_style_prefer_is_null_check_expression = false:error
+
+# Accessibility modifiers — always require explicit access modifiers
+# Good:  public class Foo { private int _x; }
+# Bad:   class Foo { int _x; }
+dotnet_style_require_accessibility_modifiers = always:error
+
+####################
+# Naming rules
+####################
+
+# Namespaces must use PascalCase
+# Good:  namespace MyApp.Services;
+# Bad:   namespace myApp.services;
+dotnet_naming_rule.namespaces_pascal.symbols = namespace_symbols
+dotnet_naming_rule.namespaces_pascal.style = pascal_case_style
+dotnet_naming_rule.namespaces_pascal.severity = warning
+dotnet_naming_symbols.namespace_symbols.applicable_kinds = namespace
+dotnet_naming_symbols.namespace_symbols.applicable_accessibilities = *
+
+# Interfaces must start with I
+# Good:  public interface IService { }
+# Bad:   public interface Service { }
+dotnet_naming_rule.interfaces_prefix_i.symbols = interface_symbols
+dotnet_naming_rule.interfaces_prefix_i.style = i_prefix_pascal_case
+dotnet_naming_rule.interfaces_prefix_i.severity = warning
+dotnet_naming_symbols.interface_symbols.applicable_kinds = interface
+dotnet_naming_symbols.interface_symbols.applicable_accessibilities = *
+dotnet_naming_style.i_prefix_pascal_case.required_prefix = I
+dotnet_naming_style.i_prefix_pascal_case.capitalization = pascal_case
+
+# Public/internal types must use PascalCase
+# Good:  public class UserService { }
+# Bad:   public class userService { }
+dotnet_naming_rule.types_pascal.symbols = type_symbols
+dotnet_naming_rule.types_pascal.style = pascal_case_style
+dotnet_naming_rule.types_pascal.severity = warning
+dotnet_naming_symbols.type_symbols.applicable_kinds = class, struct, enum, delegate
+dotnet_naming_symbols.type_symbols.applicable_accessibilities = public, internal, protected, protected_internal, private_protected
+dotnet_naming_style.pascal_case_style.capitalization = pascal_case
+
+# Type parameters must start with T
+# Good:  public class Repository<TEntity> { }
+# Bad:   public class Repository<Entity> { }
+dotnet_naming_rule.type_params_prefix_t.symbols = type_parameter_symbols
+dotnet_naming_rule.type_params_prefix_t.style = t_prefix_pascal_case
+dotnet_naming_rule.type_params_prefix_t.severity = warning
+dotnet_naming_symbols.type_parameter_symbols.applicable_kinds = type_parameter
+dotnet_naming_symbols.type_parameter_symbols.applicable_accessibilities = *
+dotnet_naming_style.t_prefix_pascal_case.required_prefix = T
+dotnet_naming_style.t_prefix_pascal_case.capitalization = pascal_case
+
+# Public/internal methods, properties, and events must use PascalCase
+# Good:  public string FirstName { get; set; }
+# Bad:   public string firstName { get; set; }
+dotnet_naming_rule.public_members_pascal.symbols = public_member_symbols
+dotnet_naming_rule.public_members_pascal.style = pascal_case_style
+dotnet_naming_rule.public_members_pascal.severity = warning
+dotnet_naming_symbols.public_member_symbols.applicable_kinds = method, property, event
+dotnet_naming_symbols.public_member_symbols.applicable_accessibilities = public, internal, protected, protected_internal, private_protected
+
+# Async methods must end with Async
+# Good:  public async Task<User> GetUserAsync() { }
+# Bad:   public async Task<User> GetUser() { }
+dotnet_naming_rule.async_methods_suffix.symbols = async_method_symbols
+dotnet_naming_rule.async_methods_suffix.style = async_suffix_style
+dotnet_naming_rule.async_methods_suffix.severity = warning
+dotnet_naming_symbols.async_method_symbols.applicable_kinds = method
+dotnet_naming_symbols.async_method_symbols.applicable_accessibilities = *
+dotnet_naming_symbols.async_method_symbols.required_modifiers = async
+dotnet_naming_style.async_suffix_style.required_suffix = Async
+dotnet_naming_style.async_suffix_style.capitalization = pascal_case
+
+# Private methods and properties must use PascalCase
+# Good:  private string BuildKey(Guid id) { }
+# Bad:   private string buildKey(Guid id) { }
+dotnet_naming_rule.private_members_pascal.symbols = private_member_symbols
+dotnet_naming_rule.private_members_pascal.style = pascal_case_style
+dotnet_naming_rule.private_members_pascal.severity = warning
+dotnet_naming_symbols.private_member_symbols.applicable_kinds = method, property
+dotnet_naming_symbols.private_member_symbols.applicable_accessibilities = private
+
+# Local functions must use PascalCase
+# Good:  bool IsValid(string input) { return !string.IsNullOrEmpty(input); }
+# Bad:   bool isValid(string input) { return !string.IsNullOrEmpty(input); }
+dotnet_naming_rule.local_functions_pascal.symbols = local_function_symbols
+dotnet_naming_rule.local_functions_pascal.style = pascal_case_style
+dotnet_naming_rule.local_functions_pascal.severity = warning
+dotnet_naming_symbols.local_function_symbols.applicable_kinds = local_function
+dotnet_naming_symbols.local_function_symbols.applicable_accessibilities = *
+
+# Enum members must use PascalCase
+# Good:  enum Status { Active, Inactive }
+# Bad:   enum Status { ACTIVE, INACTIVE }
+dotnet_naming_rule.enum_members_pascal.symbols = enum_member_symbols
+dotnet_naming_rule.enum_members_pascal.style = pascal_case_style
+dotnet_naming_rule.enum_members_pascal.severity = warning
+dotnet_naming_symbols.enum_member_symbols.applicable_kinds = enum_member
+dotnet_naming_symbols.enum_member_symbols.applicable_accessibilities = *
+
+# Constants must use SCREAMING_SNAKE_CASE
+# Good:  const int MAX_RETRIES = 3;
+# Bad:   const int MaxRetries = 3;
+dotnet_naming_rule.constants_screaming_snake.symbols = constant_fields
+dotnet_naming_rule.constants_screaming_snake.style = screaming_snake_case
+dotnet_naming_rule.constants_screaming_snake.severity = warning
+dotnet_naming_symbols.constant_fields.applicable_kinds = field
+dotnet_naming_symbols.constant_fields.applicable_accessibilities = *
+dotnet_naming_symbols.constant_fields.required_modifiers = const
+dotnet_naming_style.screaming_snake_case.capitalization = all_upper
+dotnet_naming_style.screaming_snake_case.word_separator = _
+
+# Private fields must use _camelCase
+# Good:  private readonly ILogger _logger;
+# Bad:   private readonly ILogger logger;
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_camel_case
+dotnet_naming_rule.private_fields_underscore.severity = warning
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, protected, private_protected
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
+
+# Local variables and parameters must use camelCase
+# Good:  var userName = "test";
+# Bad:   var UserName = "test";
+dotnet_naming_rule.locals_camel.symbols = local_symbols
+dotnet_naming_rule.locals_camel.style = camel_case_style
+dotnet_naming_rule.locals_camel.severity = warning
+dotnet_naming_symbols.local_symbols.applicable_kinds = parameter, local
+dotnet_naming_symbols.local_symbols.applicable_accessibilities = *
+dotnet_naming_style.camel_case_style.capitalization = camel_case
+
+####################
+# Diagnostics
+####################
+
+# Unused code — flag unused parameters as errors
+dotnet_code_quality_unused_parameters = all:error
+
+# Code analysis
+
+# Fires on using directives for namespaces that are never referenced in the file.
+# e.g. using System.Text;  ← nothing from System.Text is used — remove it
+dotnet_diagnostic.IDE0005.severity = error   # Remove unnecessary using directives
+
+# Fires on default(T) where the type can be inferred from context.
+# e.g. return default(CancellationToken);  ← IDE0034 wants return default;
+dotnet_diagnostic.IDE0034.severity = error   # Simplify default expression
+
+# Fires when a type or member is missing an explicit access modifier.
+# e.g. class Foo { }  ← should be public class Foo { } or internal class Foo { }
+dotnet_diagnostic.IDE0040.severity = error   # Accessibility modifiers required
+
+# Fires on any naming rule violation — most commonly a private field missing its _ prefix.
+# e.g. private readonly ILogger logger;  ← IDE1006 wants _logger
+dotnet_diagnostic.IDE1006.severity = error   # Naming rule violation
+
+# Fires on any protected or public instance field — visible fields break encapsulation.
+# Use a property so access can be controlled, validated, or overridden.
+# e.g. protected readonly TimeSpan _frequency;  ← CA1051 wants protected TimeSpan Frequency { get; }
+dotnet_diagnostic.CA1051.severity = error    # Do not declare visible instance fields (use properties instead)
+
+# Fires when a method's return value is discarded. Most commonly hits string immutability mistakes
+# where the result of Replace/Trim/etc. is thrown away.
+# e.g. value.Replace("-", "");  ← string is immutable — result is discarded, value is unchanged
+dotnet_diagnostic.CA1806.severity = error    # Do not ignore method results
+
+# Fires on internal types that are never subclassed. Sealed types allow the JIT to devirtualise
+# calls and make intent clear — this type is not designed for inheritance.
+# e.g. internal class MyHandler { }  ← CA1852 wants internal sealed class MyHandler { }
+dotnet_diagnostic.CA1852.severity = error    # Seal internal types that have no visible subtypes
+
+# Fires when a local variable is declared as an interface but the concrete type is known.
+# The JIT can devirtualise calls on concrete types; var already infers the right type.
+# e.g. IList<string> items = new List<string>();  ← CA1859 wants List<string> items = new List<string>();
+dotnet_diagnostic.CA1859.severity = suggestion # Use concrete types where possible for improved performance
+
+# Fires when .Any() is called on a type that exposes Count or Length — .Any() allocates an enumerator.
+# e.g. if (items.Any())  ← CA1860 wants if (items.Count > 0)
+dotnet_diagnostic.CA1860.severity = error    # Prefer Count/Length > 0 over Enumerable.Any() on known collections
+
+# Fires on new T[] { } syntax or Array.Empty<T>() — both should use the modern [] collection expression.
+# e.g. new string[] { "a", "b" }  ← IDE0300 wants ["a", "b"]
+# e.g. Array.Empty<string>()  ← IDE0300 wants []
+dotnet_diagnostic.IDE0300.severity = error   # Use collection expressions instead of new T[] { } or Array.Empty<T>()
+
+# Fires on new List<T> { } initializer syntax — use [] collection expression instead.
+# e.g. new List<string> { "a", "b" }  ← IDE0303 wants ["a", "b"]
+dotnet_diagnostic.IDE0303.severity = error   # Use collection expressions instead of new List<T> { } initializers
+
+# Fires when an async method accepts a CancellationToken but doesn't forward it to inner async calls.
+# e.g. await _db.SaveChangesAsync()  when SaveChangesAsync(CancellationToken) overload exists
+dotnet_diagnostic.CA2016.severity = warning  # Forward CancellationToken to methods that accept one
+
+# Fires when CancellationToken is not the last parameter in a method signature.
+# e.g. void Send(CancellationToken ct, string message)  ← CA1068 wants ct last: void Send(string message, CancellationToken ct)
+dotnet_diagnostic.CA1068.severity = error    # CancellationToken parameters must come last
+
+# Fires when .Count() (LINQ extension) is called on a type that already has a Count or Length property.
+# e.g. list.Count()  ← CA1829 wants list.Count  — avoids allocating an enumerator
+dotnet_diagnostic.CA1829.severity = error    # Use Length/Count property instead of LINQ Count()
+
+# Fires when ArgumentException or ArgumentNullException is constructed with arguments in the wrong order.
+# e.g. new ArgumentNullException("value must not be null", nameof(x))  ← message and paramName are swapped
+#      CA2208 wants new ArgumentNullException(nameof(x), "value must not be null")
+dotnet_diagnostic.CA2208.severity = error    # Provide correct arguments to ArgumentException constructors
+
+# Fires when a string interpolation is passed as a logging message template. Interpolated strings
+# are evaluated eagerly and lose structured log data — placeholders must remain separate.
+# e.g. _logger.LogInformation($"User {userId} logged in")  ← CA2254 wants _logger.LogInformation("User {UserId} logged in", userId)
+dotnet_diagnostic.CA2254.severity = suggestion # Logging template should be a static expression
+
+# Fires on fields assigned once (at declaration or in the constructor) and never reassigned.
+# readonly makes intent clear and prevents accidental mutation.
+# e.g. private int _retryCount = 3;  ← IDE0044 wants private readonly int _retryCount = 3;
+dotnet_diagnostic.IDE0044.severity = error   # Add readonly modifier to fields that are never reassigned
+
+# Fires on private members (methods, properties, fields) that are declared but never referenced.
+# e.g. private void BuildCacheKey() { }  ← IDE0051: never called — dead code
+dotnet_diagnostic.IDE0051.severity = error   # Remove unused private members
+
+# Fires when a value is assigned to a variable that is immediately overwritten before being read.
+# e.g. var result = GetDefault(); result = Compute();  ← first assignment is never read, wasted
+dotnet_diagnostic.IDE0059.severity = error   # Remove unnecessary value assignments
+
+# Fires on using statements with braces when the using scope covers the rest of the enclosing block.
+# The brace-free form is equivalent and removes a level of nesting.
+# e.g. using (var stream = File.OpenRead(path)) { ... }  ← IDE0063 wants using var stream = File.OpenRead(path);
+dotnet_diagnostic.IDE0063.severity = error   # Use simple using statement
+
+# Fires when new T() is used where the type can be inferred from context.
+# e.g. List<string> items = new List<string>();  ← IDE0090 wants new()
+# e.g. return new MyResponse { Id = id };  when return type declared  ← wants new() { Id = id }
+dotnet_diagnostic.IDE0090.severity = error   # Use target-typed new() expressions
+
+####################
+# Suppressed diagnostics
+####################
+
+# Fires on any public member without a /// <summary> comment. We don't write XML documentation —
+# internal microservices have no doc-generated consumers.
+# e.g. public void Process(Order order) { }  ← no XML doc, fine for internal services
+dotnet_diagnostic.CS1591.severity = none  # Missing XML comment for publicly visible type or member
+
+# Fires when a /// <param name="x"> tag has no matching parameter in the method signature.
+# Not relevant — we don't write XML docs, only surfaces when someone writes a partial doc comment.
+# e.g. /// <param name="typo"> but method signature has no parameter named "typo"
+dotnet_diagnostic.CS1573.severity = none  # Parameter has no matching param tag in XML comment
+
+# Fires when /// <see cref="SomeType"/> references a type that can't be resolved.
+# Not relevant — we don't write XML docs, only surfaces during doc generation we don't run.
+# e.g. /// <see cref="OldTypeName"/>  ← type was renamed or deleted, cref is stale
+dotnet_diagnostic.CS1574.severity = none  # XML comment has cref attribute that could not be resolved
+
+# Fires on malformed cref syntax in XML doc comments. Not relevant — we don't write XML docs.
+# e.g. /// <see cref="Foo<T>"/>  ← should be cref="Foo{T}" in XML — malformed syntax
+dotnet_diagnostic.CS1584.severity = none  # XML comment has syntactically incorrect cref attribute
+
+# Fires when a method uses no instance state and could be static. Suppressed because static methods
+# can't be overridden or mocked — both common needs in DI-heavy service code.
+# e.g. public string BuildKey(Guid id) => $"cache:{id}";  ← CA1822 wants static
+#      but static can't be overridden or injected as a test double
+dotnet_diagnostic.CA1822.severity = none  # Member does not access instance data and can be marked as static
+
+# Fires on every _logger.Log...() call, demanding source-generated LoggerMessage.Define statics instead.
+# Suppressed because the performance gain is negligible at our log volumes and the API is far more verbose.
+# e.g. _logger.LogInformation("Order {Id} created", id)  ← CA1848 wants LoggerMessage.Define<Guid>(LogLevel.Information, ...)
+dotnet_diagnostic.CA1848.severity = none  # Use the LoggerMessage delegates instead of calling LoggerExtensions methods
+
+# Fires on every await without .ConfigureAwait(false). Suppressed because ASP.NET Core has no
+# synchronisation context — ConfigureAwait(false) has no effect and just adds noise to every async call.
+# e.g. var result = await _db.SaveChangesAsync();  ← CA2007 wants .ConfigureAwait(false)
+#      unnecessary in ASP.NET Core where there is no SynchronizationContext to marshal back to
+dotnet_diagnostic.CA2007.severity = none  # Consider calling ConfigureAwait on the awaited task
+
+# Fires when no new MyClass() call is visible to the analyser. Suppressed because the DI container
+# instantiates classes via reflection — handlers, services, and tasks appear "uninstantiated" to the compiler.
+# e.g. internal sealed class CreateUserHandler(IDbEntities db) : IRpcHandler<...> { }
+#      ← CA1812: "never instantiated" — but the container does it at runtime via reflection
+dotnet_diagnostic.CA1812.severity = none  # Avoid uninstantiated internal classes
+
+# Fires on any public class in an application project. Suppressed because ASP.NET Core requires
+# controllers, middleware, and DI-registered types to be public for framework reflection to work.
+# e.g. public class UserController : ControllerBase { }  ← CA1515: "make internal"
+#      but ASP.NET Core needs public visibility for routing and model binding
+dotnet_diagnostic.CA1515.severity = none  # Consider making public types internal
+
+# Fires when a public method doesn't null-check its parameters. Suppressed because nullable reference
+# types enforce this at compile time — the analyser produces false positives on non-nullable params.
+# e.g. public void Process(Order order) { }  ← CA1062: "check order for null"
+#      but Order is non-nullable — NRT already prevents the caller from passing null
+dotnet_diagnostic.CA1062.severity = none  # Validate arguments of public methods
+
+# Fires on if (x == null) x = Fallback() suggesting x ??= Fallback(). Suppressed because the fix
+# conflicts with our == null style and reduces readability in complex initialisation chains.
+# e.g. if (config == null) config = GetDefault();  ← IDE0270 wants config ??= GetDefault()
+#      but ??= conflicts with dotnet_style_prefer_is_null_check_expression = false
+dotnet_diagnostic.IDE0270.severity = none # Use coalesce expression for null check
+
+# Fires on .ToList() / .ToArray() at the end of LINQ chains, suggesting [..query] spread syntax.
+# Suppressed because it makes long method chains significantly harder to read.
+# e.g. users.Where(u => u.IsActive).Select(u => u.Name).ToList()
+#      ← IDE0305 wants [..users.Where(u => u.IsActive).Select(u => u.Name)]
+dotnet_diagnostic.IDE0305.severity = none # Use collection expression for fluent
+
+# Fires on expression-bodied members (=>), demanding block bodies. Suppressed because we prefer
+# expression bodies — this directly contradicts csharp_style_expression_bodied_methods = when_on_single_line.
+# e.g. public string Name => _name;           ← IDE0022 wants { return _name; }
+#      public int Add(int a, int b) => a + b;  ← same — we prefer this style
+dotnet_diagnostic.IDE0022.severity = none # Use block body for method
+
+# Fires on .Substring(n) suggesting [n..] range syntax. Suppressed because range operators reduce
+# readability when the index is a non-trivial expression, without meaningful benefit.
+# e.g. value.Substring(prefixLength)  ← IDE0057 wants value[prefixLength..]
+#      range syntax is less readable when the index is a variable or computed expression
+dotnet_diagnostic.IDE0057.severity = none # Use range operator
+
+
+
+
+
+###############################
+###############################
+# Generated code
+###############################
+###############################
+[**/Generated/**/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostics.severity = none
+
+
+
+
+###############################
+# Avalonia XAML
+###############################
+[*.axaml]
+indent_size = 2
+
+###############################
+# XAML code-behind - partial classes the designer owns
+###############################
+[*.axaml.cs]
+dotnet_diagnostic.CA1515.severity = none
+
+
+
+
+
+###############################
+###############################
+# Markdown
+###############################
+###############################
+[*.md]
+trim_trailing_whitespace = false

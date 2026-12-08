@@ -1,0 +1,20 @@
+Package: notclip
+Version: __VERSION__
+Section: utils
+Priority: optional
+Architecture: amd64
+Maintainer: NotClip <noreply@localhost>
+Installed-Size: __SIZE_KB__
+Depends: libc6 (>= 2.31), libgcc-s1, libstdc++6, zlib1g, libfontconfig1, libfreetype6, libx11-6, libxtst6, libxfixes3, libxres1, libxext6, libxi6, libxrandr2, libxcursor1, libice6, libsm6, libicu78 | libicu77 | libicu76 | libicu74 | libicu72 | libicu71 | libicu70 | libicu67
+Description: Not another clipboard: paste modes, history and bookmarks
+ NotClip is a tray app that changes how Ctrl+V works. Queue mode pastes
+ what you copied one item at a time, in order; the picker shows your recent
+ copies when you hold Ctrl+V. Bookmark folders keep what you paste often,
+ including colour palettes and time zone clocks.
+ .
+ Clipboard history is kept in memory only. Settings and bookmarks are stored
+ in ~/.config/NotClip and are not removed by uninstalling.
+ .
+ Needs an X11 session (or XWayland apps under Wayland): Wayland does not
+ allow the global key grab Ctrl+V interception relies on. The tray icon needs
+ a StatusNotifier host; on GNOME, install the AppIndicator extension.

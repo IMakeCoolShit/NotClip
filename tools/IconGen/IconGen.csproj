@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AssemblyName>IconGen</AssemblyName>
+        <RootNamespace>IconGen</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="SkiaSharp" Version="3.119.4" />
+        <!-- The base package ships no Linux native library. The NoDependencies flavour links
+             fontconfig statically so the tool also runs inside a bare build container. -->
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+    </ItemGroup>
+
+</Project>

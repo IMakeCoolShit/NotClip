@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <AssemblyName>NotClip</AssemblyName>
+        <RootNamespace>NotClip</RootNamespace>
+        <AssemblyTitle>NotClip: Not another clipboard</AssemblyTitle>
+        <Description>Not another clipboard: Ctrl+V paste modes, clipboard history and bookmark folders for Windows and Linux.</Description>
+        <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <!-- The .ico is produced by tools/IconGen. MSBuild hard-errors on a missing icon, so it is
+             conditional and simply absent until it exists. -->
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+        <ApplicationIcon Condition="Exists('Assets\notclip.ico')">Assets\notclip.ico</ApplicationIcon>
+    </PropertyGroup>
+
+    <!-- Publish: self-contained single file, on both RIDs.
+         PublishTrimmed MUST stay false. Avalonia XAML resolves types by name at runtime, so a
+         trimmed build compiles cleanly and then throws XamlLoadException on launch.
+         DebugType none keeps libSkiaSharp.pdb and libHarfBuzzSharp.pdb out of the publish folder,
+         which would otherwise bloat both installers for nothing. -->
+    <PropertyGroup>
+        <SelfContained>true</SelfContained>
+        <PublishSingleFile>true</PublishSingleFile>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+        <DebugType Condition="'$(_IsPublishing)' == 'true'">none</DebugType>
+        <!-- EmbedAllSources (Directory.Build.props) requires a PDB, and DebugType=none removes it.
+             Leaving both on fails the publish with CS2045 rather than producing a smaller binary. -->
+        <EmbedAllSources Condition="'$(_IsPublishing)' == 'true'">false</EmbedAllSources>
+        <PublishTrimmed>false</PublishTrimmed>
+        <PublishReadyToRun>false</PublishReadyToRun>
+        <PublishAot>false</PublishAot>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <AvaloniaResource Include="Assets\**" />
+    </ItemGroup>
+
+    <!--
+        Strip debug symbols and the XML documentation from the publish output.
+
+        DebugType=none removes the MANAGED pdb, but SkiaSharp and HarfBuzzSharp ship their native
+        pdbs as ordinary content, and both would otherwise land next to the executable and be
+        swept into the installer. The generated XML documentation goes with them for the same reason.
+
+        This runs after ComputeFilesToPublish, which is the point at which the full publish set
+        exists and can still be edited.
+    -->
+    <Target Name="TrimPublishSymbols" AfterTargets="ComputeFilesToPublish">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb' Or '%(Filename)%(Extension)' == '$(AssemblyName).xml'" />
+        </ItemGroup>
+    </Target>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="11.3.9" />
+        <PackageReference Include="Avalonia.Desktop" Version="11.3.9" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.9" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.9" />
+        <!-- Pinned above the transitive 0.21.2 to pick up the GHSA-xrw6-gwf8-vvr9 fix. -->
+        <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
+    </ItemGroup>
+
+</Project>

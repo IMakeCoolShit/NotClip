@@ -1,0 +1,18 @@
+# Line endings are normalised on the way in and checked out as LF everywhere.
+#
+# The repository is edited from both Windows and Linux and the .editorconfig asks for LF under
+# [*]. Without this file that request is advisory: a Windows editor writes CRLF, the next real
+# edit to the file arrives as a whole-file diff, and the actual change is invisible inside it.
+# Eighteen files had already drifted that way before this was added.
+* text=auto eol=lf
+
+# The .sln format is Visual Studio's, and Visual Studio rewrites it as CRLF with tab indentation
+# whatever anyone else prefers. Fighting it produces a file that changes on every open.
+*.sln text eol=crlf
+
+# Binary: never touched, never diffed as text.
+*.png binary
+*.ico binary
+*.deb binary
+*.exe binary
+*.tar.gz binary

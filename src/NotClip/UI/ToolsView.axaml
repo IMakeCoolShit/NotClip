@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:NotClip.UI"
+             x:Class="NotClip.UI.ToolsView"
+             x:ClassModifier="internal">
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="12">
+    <!-- Color picker -->
+    <Border x:Name="ColorCard" Classes="featureCard toolCard">
+      <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Classes="iconBubble"><PathIcon Data="{StaticResource IconEyedropper}" /></Border>
+          <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="3" VerticalAlignment="Center">
+            <TextBlock Classes="cardTitle" Text="Color picker" />
+            <TextBlock Classes="cardBody" Text="Grab the exact colour of any pixel on your screen. It's copied as soon as you click." />
+          </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="Auto,*">
+          <Border x:Name="Swatch" Classes="colorSwatch" />
+          <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="6" VerticalAlignment="Center">
+            <Button x:Name="HexButton" Classes="flat colorValue" ToolTip.Tip="Copy" AutomationProperties.Name="Copy hex">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="HexText" Classes="colorValueText" />
+                <PathIcon Grid.Column="1" Data="{StaticResource IconCopy}" />
+              </Grid>
+            </Button>
+            <Button x:Name="RgbButton" Classes="flat colorValue" ToolTip.Tip="Copy" AutomationProperties.Name="Copy RGB">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="RgbText" Classes="colorValueText" />
+                <PathIcon Grid.Column="1" Data="{StaticResource IconCopy}" />
+              </Grid>
+            </Button>
+            <Button x:Name="HslButton" Classes="flat colorValue" ToolTip.Tip="Copy" AutomationProperties.Name="Copy HSL">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="HslText" Classes="colorValueText" />
+                <PathIcon Grid.Column="1" Data="{StaticResource IconCopy}" />
+              </Grid>
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,Auto">
+          <ItemsControl x:Name="RecentList" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="ui:RecentColorView">
+                <Button Classes="flat recentSwatch" ToolTip.Tip="{Binding Hex}" AutomationProperties.Name="{Binding Hex}">
+                  <Border Background="{Binding Brush}" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button x:Name="PickButton" Grid.Column="1" Classes="flat primary" Margin="10,0,0,0" AutomationProperties.Name="Pick a color from the screen">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{StaticResource IconEyedropper}" Width="13" Height="13" Foreground="White" />
+              <TextBlock Text="Pick from screen" Foreground="White" />
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <TextBlock x:Name="CopiedText" Classes="small copiedNotice" />
+      </StackPanel>
+    </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

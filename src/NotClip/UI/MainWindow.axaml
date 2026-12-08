@@ -1,0 +1,259 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:NotClip.UI"
+        x:Class="NotClip.UI.MainWindow"
+        x:ClassModifier="internal"
+        Title="NotClip: Not another clipboard"
+        Width="540" Height="760"
+        CanResize="False"
+        WindowStartupLocation="Manual">
+
+  <Border x:Name="Tint" Classes="glassRoot">
+    <Panel>
+      <!-- Soft accent glows behind the glass content -->
+      <Canvas IsHitTestVisible="False">
+        <Ellipse Canvas.Left="-140" Canvas.Top="-170" Width="420" Height="380" Opacity="0.30">
+          <Ellipse.Fill>
+            <RadialGradientBrush>
+              <GradientStop Offset="0" Color="#FFFF9A3D" />
+              <GradientStop Offset="1" Color="#00FF9A3D" />
+            </RadialGradientBrush>
+          </Ellipse.Fill>
+        </Ellipse>
+        <Ellipse Canvas.Left="300" Canvas.Top="-60" Width="380" Height="340" Opacity="0.20">
+          <Ellipse.Fill>
+            <RadialGradientBrush>
+              <GradientStop Offset="0" Color="#FFFF3D7F" />
+              <GradientStop Offset="1" Color="#00FF3D7F" />
+            </RadialGradientBrush>
+          </Ellipse.Fill>
+        </Ellipse>
+      </Canvas>
+
+      <Grid Margin="22,14,22,16" RowDefinitions="Auto,*">
+        <!-- Always visible: logo · Bookmarks | Settings · hide · close -->
+        <Grid x:Name="TitleBar" ColumnDefinitions="Auto,Auto,*,Auto,Auto" Background="Transparent" Height="56">
+            <!-- Bookmarks page: favorite folders, centred on the window, clear of the tabs and buttons either side -->
+            <ScrollViewer x:Name="TitleCenter" Grid.ColumnSpan="5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="False" />
+            <Border Classes="logo"><TextBlock /></Border>
+            <Border x:Name="ModeSwitch" Grid.Column="1" Classes="modeSwitch" Margin="12,0,0,0">
+              <Panel>
+              <!-- Highlight that glides to the selected page -->
+              <Border x:Name="SwitchThumb" Classes="switchThumb" />
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <RadioButton x:Name="BookmarksTab" Classes="segment" GroupName="windowMode" AutomationProperties.Name="Bookmarks">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconStar}" />
+                    <TextBlock Classes="tabTitle" Text="Bookmarks" VerticalAlignment="Center" />
+                    <TextBlock x:Name="BookmarkCountText" Classes="muted small" VerticalAlignment="Center" />
+                  </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="SettingsTab" Classes="segment" GroupName="windowMode" IsChecked="True" AutomationProperties.Name="Settings">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconSettings}" />
+                    <TextBlock Classes="tabTitle" Text="Settings" VerticalAlignment="Center" />
+                  </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="ToolsTab" Classes="segment" GroupName="windowMode" AutomationProperties.Name="Tools">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconTools}" />
+                    <TextBlock Classes="tabTitle" Text="Tools" VerticalAlignment="Center" />
+                  </StackPanel>
+                </RadioButton>
+              </StackPanel>
+              </Panel>
+            </Border>
+            <Button x:Name="HideButton" Grid.Column="3" Classes="flat iconButton" ToolTip.Tip="Hide to tray" AutomationProperties.Name="Hide to tray">
+              <PathIcon Data="{StaticResource IconMinimize}" />
+            </Button>
+            <Button x:Name="CloseButton" Grid.Column="4" Classes="flat iconButton danger" Margin="4,0,0,0" ToolTip.Tip="Close to tray (keeps running)" AutomationProperties.Name="Close to tray">
+              <PathIcon Data="{StaticResource IconClose}" />
+            </Button>
+          </Grid>
+
+        <!-- The two pages swap in place underneath -->
+        <Panel Grid.Row="1" Margin="0,8,0,0">
+      <!-- Settings page. Rows/columns are assigned in code: stacked for Center/Left/Right, side by side for Top/Bottom. -->
+      <Grid x:Name="LayoutRoot">
+
+        <!-- Header: title bar, status, paste mode, picker -->
+        <StackPanel x:Name="HeaderSection" Spacing="8">
+
+          <Border Classes="pill" HorizontalAlignment="Left" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Ellipse Width="8" Height="8" Fill="{StaticResource LiveBrush}" VerticalAlignment="Center" />
+              <TextBlock x:Name="StatusText" Classes="small" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Border>
+
+          <TextBlock Classes="sectionTitle" Text="PASTE MODE" Margin="2,0,0,0" />
+          <ComboBox x:Name="ModeBox" Classes="glass" HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="ui:ModeOptionView">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Border Classes="iconBubble"><PathIcon Data="{Binding Icon}" /></Border>
+                  <StackPanel Grid.Column="1" Margin="14,0,8,0" Spacing="4" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="cardTitle" Text="{Binding Title}" />
+                      <Border Classes="keycap"><TextBlock Text="{Binding KeyHint}" /></Border>
+                    </StackPanel>
+                    <TextBlock Classes="cardBody" Text="{Binding Description}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+
+          <Border x:Name="PickerCard" Classes="featureCard" Margin="0,4,0,0">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Border Classes="iconBubble"><PathIcon Data="{StaticResource IconPicker}" /></Border>
+              <StackPanel Grid.Column="1" Margin="14,0,8,0" Spacing="4" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="cardTitle" Text="Picker" />
+                  <Border Classes="keycap"><TextBlock Text="Hold Ctrl+V" /></Border>
+                </StackPanel>
+                <TextBlock Classes="cardBody" Text="Hold Ctrl+V to choose from history in a popup right above where you're typing. A quick tap still follows the mode above." />
+              </StackPanel>
+              <ToggleSwitch x:Name="PickerSwitch" Grid.Column="2" Classes="accent" OnContent="{x:Null}" OffContent="{x:Null}" MinWidth="0" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+
+        </StackPanel>
+
+        <!-- Options: queue, retention, window position -->
+        <StackPanel x:Name="OptionsSection" Spacing="10">
+          <Border x:Name="QueueStrip" Classes="strip" IsVisible="False">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Border Classes="countBadge"><TextBlock x:Name="QueueCountText" /></Border>
+              <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="sectionTitle" Text="UP NEXT" />
+                <TextBlock x:Name="QueueNextText" Classes="body" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button x:Name="ClearQueueButton" Grid.Column="2" Classes="flat ghost" Content="Clear" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+
+          <StackPanel Orientation="Horizontal" Spacing="7" Margin="2,4,0,0">
+            <PathIcon Classes="sectionIcon" Data="{StaticResource IconClock}" />
+            <TextBlock Classes="sectionTitle" Text="KEEP COPIED ITEMS FOR" VerticalAlignment="Center" />
+          </StackPanel>
+          <WrapPanel x:Name="RetentionChips" />
+
+          <StackPanel Orientation="Horizontal" Spacing="7" Margin="2,2,0,0">
+            <PathIcon Classes="sectionIcon" Data="{StaticResource IconDock}" />
+            <TextBlock Classes="sectionTitle" Text="WINDOW POSITION" VerticalAlignment="Center" />
+          </StackPanel>
+          <WrapPanel x:Name="DockChips" />
+
+          <StackPanel Orientation="Horizontal" Spacing="7" Margin="2,2,0,0">
+            <PathIcon Classes="sectionIcon" Data="{StaticResource IconRtl}" />
+            <TextBlock Classes="sectionTitle" Text="OTHER APPS" VerticalAlignment="Center" />
+          </StackPanel>
+          <Grid x:Name="LeftToRightCard" ColumnDefinitions="*,Auto" Margin="2,0,0,0"
+                ToolTip.Tip="Hold Ctrl and drag to copy text from the screen. On: NotClip highlights left to right itself, Arabic included, where the app shares its text. Off: the app selects the way it normally does, and NotClip puts its copy right. Apps that share no text (Acrobat) always select their own way. Pasted Arabic stays right to left either way.">
+            <TextBlock Classes="body" Text="Select Arabic left to right" VerticalAlignment="Center" />
+            <ToggleSwitch x:Name="LeftToRightSwitch" Grid.Column="1" Classes="accent" OnContent="{x:Null}" OffContent="{x:Null}" MinWidth="0" VerticalAlignment="Center"
+                          AutomationProperties.Name="Select Arabic left to right when copying text from the screen" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" Margin="2,0,0,0"
+                ToolTip.Tip="Apps NotClip never touches. While one is in front, NotClip turns its keyboard and mouse watching off completely; alt-tab away and it works as usual. Games are added by themselves; take one off at your own risk.">
+            <TextBlock Classes="body" Text="Ignore list" VerticalAlignment="Center" />
+            <Button x:Name="IgnoreListButton" Grid.Column="1" Classes="flat ghost" VerticalAlignment="Center"
+                    AutomationProperties.Name="Show the apps NotClip ignores" />
+          </Grid>
+        </StackPanel>
+
+        <!-- History (bookmarks live in the carousel) -->
+        <Grid x:Name="HistorySection" RowDefinitions="Auto,Auto,*">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" Margin="2,0,0,0">
+              <PathIcon Classes="sectionIcon" Data="{StaticResource IconHistory}" />
+              <TextBlock Classes="tabTitle" Text="History" VerticalAlignment="Center" />
+              <Border Classes="pill" Padding="7,0"><TextBlock x:Name="HistoryCountText" Classes="small muted" /></Border>
+            </StackPanel>
+            <Button x:Name="ClearHistoryButton" Grid.Column="1" Classes="flat ghost" Content="Clear all" VerticalAlignment="Center" />
+          </Grid>
+
+          <TextBox x:Name="SearchBox" Grid.Row="1" Classes="search" Watermark="Search history…" Margin="0,10,0,10">
+            <TextBox.InnerLeftContent>
+              <PathIcon Data="{StaticResource IconSearch}" Width="14" Height="14" Margin="10,0,0,0" Foreground="{StaticResource TextFaintBrush}" />
+            </TextBox.InnerLeftContent>
+          </TextBox>
+
+          <!-- History pane -->
+          <Panel x:Name="HistoryPane" Grid.Row="2">
+            <ItemsControl x:Name="HistoryList">
+              <ItemsControl.Template>
+                <ControlTemplate>
+                  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <ItemsPresenter />
+                  </ScrollViewer>
+                </ControlTemplate>
+              </ItemsControl.Template>
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="ui:HistoryItemView">
+                  <Grid Classes="historyRow" Margin="0,0,12,6">
+                    <Button Classes="flat historyItem" Tag="copy" AutomationProperties.Name="{Binding Preview}" ToolTip.Tip="Click to copy back to the clipboard">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <Border Classes="thumb" IsVisible="{Binding HasThumbnail}">
+                          <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                          <TextBlock Classes="body" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="muted small" Text="{Binding Meta}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </Grid>
+                    </Button>
+                    <StackPanel Classes="rowActions" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+                      <Button Classes="flat iconButton" Classes.saved="{Binding IsBookmarked}" Tag="bookmark" ToolTip.Tip="Save to a bookmark folder" AutomationProperties.Name="Bookmark">
+                        <PathIcon Data="{StaticResource IconStar}" />
+                      </Button>
+                      <Button Classes="flat iconButton" Tag="copy" ToolTip.Tip="Copy" AutomationProperties.Name="Copy">
+                        <PathIcon Data="{StaticResource IconCopy}" />
+                      </Button>
+                      <Button Classes="flat iconButton danger" Tag="remove" ToolTip.Tip="Remove" AutomationProperties.Name="Remove">
+                        <PathIcon Data="{StaticResource IconClose}" />
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+              <Border Classes="pill" HorizontalAlignment="Center" Padding="14">
+                <PathIcon Data="{StaticResource IconClipboard}" Width="26" Height="26" Foreground="{StaticResource TextFaintBrush}" />
+              </Border>
+              <TextBlock x:Name="EmptyTitle" Classes="cardTitle" HorizontalAlignment="Center" Text="Nothing copied yet" />
+              <TextBlock x:Name="EmptyBody" Classes="muted small" HorizontalAlignment="Center" Text="Copy something and it'll show up here." />
+            </StackPanel>
+          </Panel>
+
+        </Grid>
+
+        <!-- Footer -->
+        <Grid x:Name="FooterSection" ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="FooterNote" Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center" Margin="2,0,12,0" />
+          <Button x:Name="QuitButton" Grid.Column="1" Classes="flat ghost" Content="Quit NotClip" />
+        </Grid>
+      </Grid>
+
+          <!-- Bookmarks page (the folder carousel), created on first use -->
+          <ContentControl x:Name="BookmarksHost" IsVisible="False" />
+
+          <!-- Tools page (color picker), created on first use -->
+          <ContentControl x:Name="ToolsHost" IsVisible="False" />
+
+          <!-- Ignore list page (opened from Settings), created on first use -->
+          <ContentControl x:Name="IgnoreListHost" IsVisible="False" />
+        </Panel>
+      </Grid>
+    </Panel>
+  </Border>
+</Window>

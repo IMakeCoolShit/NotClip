@@ -1,0 +1,51 @@
+<!--
+    Directory.Build.props — auto-imported by MSBuild, loads BEFORE every .csproj in this tree.
+
+    Every shared property lives here so the project files carry only OutputType,
+    PackageReference and project-specific items. One nullability and warning posture
+    everywhere, set once.
+-->
+<Project>
+
+    <!-- Common project settings — applied to all projects in the solution -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <LangVersion>latest</LangVersion>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <DebugType>embedded</DebugType>
+        <EmbedAllSources>true</EmbedAllSources>
+        <!-- NOT invariant. Time zones folders convert between Windows and IANA zone ids
+             (TimeZoneInfo.TryConvertWindowsIdToIanaId), which needs ICU, and the times a card
+             pastes are formatted in the user's own culture. -->
+        <InvariantGlobalization>false</InvariantGlobalization>
+    </PropertyGroup>
+
+    <!-- Product metadata — threaded into both installers by build/build-windows.ps1 and build-linux.sh -->
+    <PropertyGroup>
+        <Version>1.1.0</Version>
+        <Product>NotClip</Product>
+        <Company>NotClip</Company>
+        <Authors>NotClip</Authors>
+    </PropertyGroup>
+
+    <!-- Code style and warning configuration -->
+    <PropertyGroup>
+        <NoWarn>1701;1702;1591;1573;1574;1584</NoWarn>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    </PropertyGroup>
+
+    <!-- Source generator output — emit generated files to disk for debugging and inspection -->
+    <PropertyGroup>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+        <CompilerGeneratedFilesOutputPath>Generated</CompilerGeneratedFilesOutputPath>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="NotClip.Tests" />
+    </ItemGroup>
+
+</Project>

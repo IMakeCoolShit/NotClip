@@ -1,0 +1,17 @@
+<!--
+    Directory.Build.targets — auto-imported by MSBuild, loads AFTER every .csproj in this tree.
+
+    Its one job is the Compile Remove below. EmitCompilerGeneratedFiles (Directory.Build.props)
+    writes source-generator output into Generated/, which the SDK's default **/*.cs glob would
+    then feed back into the compiler on the NEXT build, producing CS0101 duplicate-definition
+    errors for every generated type. The LibraryImport generator in Platform and Avalonia's XAML
+    generator both trigger this.
+-->
+<Project>
+
+    <!-- Exclude emitted source-generator files from compilation (they compile via the generator itself) -->
+    <ItemGroup>
+        <Compile Remove="$(CompilerGeneratedFilesOutputPath)/**/*.cs" />
+    </ItemGroup>
+
+</Project>

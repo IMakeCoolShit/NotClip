@@ -1,0 +1,42 @@
+# Build output
+bin/
+obj/
+artifacts/
+build/cache/
+TestResults/
+publish/
+*.dmp
+
+# Source-generator output, written to disk for reading only; every build recreates it.
+**/Generated/
+
+# IDE and per-user state
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+*.DotSettings.user
+
+# Local tool settings
+.claude/
+
+# Icons are produced by tools/IconGen during the build — never committed.
+src/NotClip/Assets/*.png
+src/NotClip/Assets/*.ico
+
+# Local data and logs: clipboard contents and bookmarks are personal data and never belong in the repository.
+bookmarks.json
+settings.json
+*.log
+
+# Secrets
+.env
+.env.*
+*.pfx
+*.snk
+
+# Code only: no documentation or working notes in the public repository, apart from the README.
+docs/
+*.md
+!/README.md
