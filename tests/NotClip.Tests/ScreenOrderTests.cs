@@ -21,5 +21,6 @@ public class ScreenOrderTests
     [InlineData("שלום Ahmed@, הקובץ נמצא ב-docs/readme.md", "ב-docs/readme.md נמצא הקובץ @Ahmed, שלום")]
     [InlineData("Sara@", "@Sara")]
     [InlineData("mail me at  someone@example.com", "mail me at  someone@example.com")]
+    [InlineData("‏Design يوم الخميس", "الخميس يوم Design")]
     public void OfLine_WordsLeftToRightAsDrawn(string typed, string onScreen) => Assert.Equal(onScreen, ScreenOrder.OfLine(typed));
 }
