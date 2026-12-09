@@ -271,7 +271,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         {
             _pattern = pattern;
             var fresh = DateTime.UtcNow - _readAt < _snapshotLifetime;
-            if (!fresh || _owner is null || !_automation.CompareElements(_owner, owner))
+            if (!fresh || _owner is null || !IsSame(_automation, _owner, owner))
             {
                 _owner = owner;
                 _lines = VisibleLines(pattern);
@@ -302,6 +302,23 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         var bounds = element.CurrentBoundingRectangle;
         _element = new ScreenTextSelection(name.Trim(), [new PixelRect(bounds.Left, bounds.Top, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top)]);
         return true;
+    }
+
+    /// <summary>
+    /// True if two elements are the same. One from a window that has since closed can't be compared (the system says so
+    /// with an error): it isn't the same, so the text is read afresh rather than every gesture failing until it expires.
+    /// </summary>
+    private static bool IsSame(IUIAutomation automation, IUIAutomationElement first, IUIAutomationElement second)
+    {
+        try
+        {
+            return automation.CompareElements(first, second);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            Trace.TraceInformation($"The text read before is gone ({ex.Message}): reading it afresh.");
+            return false;
+        }
     }
 
     /// <summary>A password box: never read. Some apps don't answer the question (not implemented): then it isn't one.</summary>
@@ -400,9 +417,9 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
                     line.MoveEndpointByRange(ENDPOINT_END, range, ENDPOINT_END);
                 }
 
-                if (ToRects(line.GetBoundingRectangles()) is { Count: > 0 } rects)
+                if (Where(line) is { } area)
                 {
-                    lines.Add(new TextLine(line.Clone(), rects.Aggregate((all, rect) => all.Union(rect))));
+                    lines.Add(new TextLine(line.Clone(), area));
                 }
 
                 if (last)
@@ -424,6 +441,27 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         }
 
         lines.Add(new TextLine(range, null));
+    }
+
+    /// <summary>
+    /// Where a line is drawn, or null if it isn't. Chrome gives no boxes for a line that starts partway through an
+    /// element (a line split by a highlighted word): then its first and last letters say where it is.
+    /// </summary>
+    private static PixelRect? Where(IUIAutomationTextRange line)
+    {
+        var rects = ToRects(line.GetBoundingRectangles());
+        if (rects.Count == 0)
+        {
+            var first = line.Clone();
+            first.MoveEndpointByRange(ENDPOINT_END, first, ENDPOINT_START);
+            first.MoveEndpointByUnit(ENDPOINT_END, UNIT_CHARACTER, 1);
+            var last = line.Clone();
+            last.MoveEndpointByRange(ENDPOINT_START, last, ENDPOINT_END);
+            last.MoveEndpointByUnit(ENDPOINT_START, UNIT_CHARACTER, -1);
+            rects = [.. ToRects(first.GetBoundingRectangles()), .. ToRects(last.GetBoundingRectangles())];
+        }
+
+        return rects.Count > 0 ? rects.Aggregate((all, rect) => all.Union(rect)) : null;
     }
 
     /// <summary>
