@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotClip - Not another clipboard</title>
+<meta name="description" content="NotClip is a free, open source clipboard manager for Windows and Linux: paste in the order you copied, pick from history with Ctrl+V, and keep bookmarks, colour palettes and time zones one click away.">
+<meta property="og:title" content="NotClip - Not another clipboard">
+<meta property="og:description" content="Ctrl+V paste modes, clipboard history and bookmark folders in one small tray app. Free and open source.">
+<meta property="og:image" content="https://imakecoolshit.github.io/NotClip/img/poster.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.png">
+<style>
+:root {
+  --bg: #080a12;
+  --bg2: #0e1220;
+  --card: #121726;
+  --line: #232a3d;
+  --text: #eef0f6;
+  --muted: #a3abc0;
+  --blue: #f0437a;
+  --blue2: #ffb37a;
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 17px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--blue2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+img, video { max-width: 100%; display: block; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+/* Glow backdrop */
+.glow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.glow::before, .glow::after {
+  content: ""; position: absolute; border-radius: 50%; filter: blur(120px); opacity: .55;
+}
+.glow::before { width: 620px; height: 620px; left: -160px; top: -200px; background: #ea580c; }
+.glow::after { width: 560px; height: 560px; right: -160px; top: -120px; background: #db2777; }
+
+nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(14px); background: rgba(8,10,18,.72); border-bottom: 1px solid rgba(255,255,255,.06); }
+nav .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; color: var(--text); }
+.brand img { width: 30px; height: 30px; }
+.brand:hover { text-decoration: none; }
+nav .links { margin-left: auto; display: flex; gap: 24px; font-size: 15px; }
+nav .links a { color: var(--muted); }
+nav .links a:hover { color: var(--text); text-decoration: none; }
+
+header { position: relative; padding: 96px 0 56px; text-align: center; }
+header .wrap { position: relative; z-index: 1; }
+header .logo { width: 112px; height: 112px; margin: 0 auto 28px; filter: drop-shadow(0 18px 40px rgba(0,0,0,.6)); }
+h1 { font-size: clamp(52px, 9vw, 104px); line-height: 1; margin: 0; font-weight: 900; letter-spacing: -2px; }
+.tag { font-size: clamp(22px, 3.2vw, 34px); color: var(--blue2); font-weight: 300; margin: 14px 0 10px; }
+.lead { max-width: 680px; margin: 0 auto; color: var(--muted); font-size: 19px; }
+.cta { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 34px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 10px; padding: 14px 26px; border-radius: 999px;
+  font-weight: 600; font-size: 17px; border: 1px solid var(--line); color: var(--text); background: rgba(255,255,255,.04);
+  transition: transform .15s, background .15s;
+}
+.btn:hover { text-decoration: none; transform: translateY(-1px); background: rgba(255,255,255,.08); }
+.btn.primary { background: linear-gradient(135deg, #ff8a3d, #f0437a); border-color: transparent; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn svg { width: 20px; height: 20px; fill: currentColor; }
+.meta { margin-top: 18px; color: var(--muted); font-size: 14px; }
+
+.video { position: relative; z-index: 1; margin: 24px auto 0; max-width: 1080px; border-radius: 18px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.08); box-shadow: 0 40px 120px rgba(0,0,0,.65), 0 0 0 1px rgba(240,67,122,.18); background: #000; }
+.video iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; display: block; }
+
+section { padding: 96px 0; }
+.kicker { font-size: 14px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+h2 { font-size: clamp(32px, 4.4vw, 50px); line-height: 1.1; margin: 10px 0 16px; font-weight: 800; letter-spacing: -1px; }
+.section-head { text-align: center; max-width: 720px; margin: 0 auto 56px; }
+.section-head p { color: var(--muted); font-size: 19px; margin: 0; }
+
+.row { display: grid; grid-template-columns: 1fr 1.25fr; gap: 56px; align-items: center; margin-bottom: 104px; }
+.row:last-child { margin-bottom: 0; }
+.row.flip { grid-template-columns: 1.25fr 1fr; }
+.row.flip .text { order: 2; }
+.row > * { min-width: 0; }
+.row .text p { color: var(--muted); font-size: 18px; margin: 0 0 16px; }
+.row .text ul { margin: 0; padding: 0; list-style: none; }
+.row .text li { padding-left: 28px; position: relative; margin: 8px 0; color: #cfd5e4; }
+.row .text li::before { content: ""; position: absolute; left: 4px; top: 10px; width: 10px; height: 10px; border-radius: 3px; background: var(--acc); }
+.shot { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); background: var(--card); }
+.shot.pad { padding: 28px; background: linear-gradient(135deg, #9a3412 0%, #831843 55%, #4c1d95 100%); }
+.shot.pad img { border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.5); margin: 0 auto; }
+.shot.win { padding: 32px; background: linear-gradient(135deg, #7c2d12 0%, #831843 55%, #3b0764 100%); }
+.shot.win img { margin: 0 auto; max-height: 640px; width: auto; filter: drop-shadow(0 24px 50px rgba(0,0,0,.55)); }
+.hero-shot { position: relative; z-index: 1; margin: 24px auto 0; max-width: 1000px; }
+.hero-shot .shot.pad { padding: 44px; }
+kbd {
+  white-space: nowrap; display: inline-block; padding: 1px 8px; border-radius: 6px; font: 600 14px/1.6 "Segoe UI", system-ui, sans-serif;
+  background: #1b2133; border: 1px solid #333c55; border-bottom-width: 3px; color: var(--text);
+}
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+.card h3 { margin: 0 0 6px; font-size: 19px; }
+.card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+.card .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--acc); margin-bottom: 14px; box-shadow: 0 0 18px var(--acc); }
+
+.keys { max-width: 760px; margin: 0 auto; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.keys div { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--line); background: var(--card); }
+.keys div:first-child { border-top: 0; }
+.keys span { color: #cfd5e4; }
+
+.get { background: var(--bg2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.get .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+pre { margin: 12px 0 0; padding: 18px 20px; background: #070910; border: 1px solid var(--line); border-radius: 12px; overflow-x: auto;
+  font: 14.5px/1.7 Consolas, "Cascadia Code", Menlo, monospace; color: #d6dbe8; }
+.get .card h3 { font-size: 21px; }
+
+footer { padding: 48px 0 64px; color: var(--muted); font-size: 15px; }
+.social { display: inline-flex; align-items: center; color: var(--muted); }
+.social:hover { color: var(--text); }
+.social svg { width: 18px; height: 18px; }
+.socials { display: inline-flex; align-items: center; gap: 18px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between; }
+
+@media (max-width: 860px) {
+  .row, .row.flip { grid-template-columns: 1fr; gap: 28px; margin-bottom: 80px; }
+  .row.flip .text { order: 0; }
+  .get .cols { grid-template-columns: 1fr; }
+  nav .links a.opt, nav .links a.social { display: none; }
+  section { padding: 72px 0; }
+  header { padding-top: 64px; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="img/logo.png" alt="">NotClip</a>
+    <div class="links">
+      <a class="opt" href="#features">Features</a>
+      <a class="opt" href="#shortcuts">Shortcuts</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/IMakeCoolShit/NotClip">GitHub</a>
+      <a class="social" href="https://x.com/IMakeCoolShitz" aria-label="X" title="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 1.2h3.7l-8 9.2 9.4 12.4h-7.4l-5.8-7.6-6.6 7.6H.5l8.6-9.8L0 1.2h7.6l5.2 6.9 6.1-6.9zm-1.3 19.4h2L6.5 3.3H4.3l13.3 17.3z"/></svg></a><a class="social" href="https://www.youtube.com/@IMakeCoolShit" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg></a>
+    </div>
+  </div>
+</nav>
+
+<header>
+  <div class="glow"></div>
+  <div class="wrap">
+    <img class="logo" src="img/logo.png" alt="NotClip logo">
+    <h1>NotClip</h1>
+    <div class="tag">Not another clipboard.</div>
+    <p class="lead">A small tray app that changes how Ctrl+V works. Paste things in the order you copied them, pick from your history right where you're typing, and keep the things you paste often one click away.</p>
+    <div class="cta">
+      <a class="btn primary" href="#download"><svg viewBox="0 0 24 24"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>Download free</a>
+      <a class="btn" href="https://github.com/IMakeCoolShit/NotClip"><svg viewBox="0 0 24 24"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5z"/></svg>View on GitHub</a>
+    </div>
+    <div class="meta">Free and open source (GPL-3.0) &middot; Windows and Linux &middot; No account, no cloud</div>
+    <div class="hero-shot">
+      <div class="shot pad"><img src="img/picker.png" alt="Holding Ctrl+V opens the picker with recent copies, right under the line being typed"></div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker" style="color:#ff8a3d">Ctrl+V, but smarter</div>
+      <h2>Copy a few things. Paste them where they go.</h2>
+      <p>NotClip sits in the tray and watches Ctrl+V. A quick tap still pastes; everything else is a choice you make in settings.</p>
+    </div>
+
+    <div class="row" style="--acc:#ff8a3d">
+      <div class="text">
+        <div class="kicker" style="color:#ff8a3d">Queue mode</div>
+        <h2>Paste in the order you copied.</h2>
+        <p>Copy a username, then a password, then an order number. Each <kbd>Ctrl</kbd> <kbd>V</kbd> pastes the next one, so filling a form is copy, copy, copy, then paste, paste, paste.</p>
+        <ul>
+          <li>The next item waits in the "Up next" strip</li>
+          <li>After the last one the clipboard is cleared, so nothing gets pasted twice by mistake</li>
+          <li>Or keep Normal mode and use the picker only</li>
+        </ul>
+      </div>
+      <div class="shot win"><img src="img/settings.png" alt="NotClip settings with Queue mode on and six items waiting" loading="lazy"></div>
+    </div>
+
+    <div class="row flip" style="--acc:#f0437a">
+      <div class="text">
+        <div class="kicker" style="color:#f0437a">Picker</div>
+        <h2>Hold Ctrl+V to choose.</h2>
+        <p>Tap <kbd>Ctrl</kbd> <kbd>V</kbd> and it pastes as usual. <b>Hold</b> it and your recent copies pop up right where you're typing. Press a number, click one, or start typing to search.</p>
+        <ul>
+          <li><kbd>1</kbd>&ndash;<kbd>9</kbd> pastes straight away, <kbd>Esc</kbd> cancels</li>
+          <li>Links, emails, code and colours are labelled at a glance</li>
+          <li><kbd>Tab</kbd> switches to your bookmarks</li>
+        </ul>
+      </div>
+      <div class="shot pad"><img src="img/picker-popup.png" alt="The picker listing recent copies with labels" loading="lazy"></div>
+    </div>
+
+    <div class="row" style="--acc:#a78bfa">
+      <div class="text">
+        <div class="kicker" style="color:#a78bfa">Bookmarks</div>
+        <h2>The things you paste every day, one click away.</h2>
+        <p>Save anything from your history with the &#9733;, or press <kbd>Ctrl</kbd> <kbd>V</kbd> while the Bookmarks page is open. Clicking a card pastes it into the app you were just in.</p>
+        <ul>
+          <li>Folders for replies, links, signatures, snippets</li>
+          <li>Rename, edit and move cards; pair files and pictures into one</li>
+          <li>Search across every folder</li>
+        </ul>
+      </div>
+      <div class="shot win"><img src="img/bookmarks.png" alt="A bookmark folder of snippets: a quick reply, a meeting link and a signature" loading="lazy"></div>
+    </div>
+
+    <div class="row flip" style="--acc:#38bdf8">
+      <div class="text">
+        <div class="kicker" style="color:#38bdf8">Colour palettes</div>
+        <h2>Your brand colours, ready to paste.</h2>
+        <p>A folder of swatches. Pick a colour from anywhere on screen with the eyedropper, or paste a code like <code>#FF8A3D</code> or <code>rgb(255, 138, 61)</code>. A card pastes its hex code.</p>
+        <ul>
+          <li>Hex, RGB and HSL shown on every swatch</li>
+          <li>The Tools page grabs any pixel's exact colour</li>
+        </ul>
+      </div>
+      <div class="shot win"><img src="img/colours.png" alt="A colour palette folder with orange, pink and purple swatches" loading="lazy"></div>
+    </div>
+
+    <div class="row" style="--acc:#34d399">
+      <div class="text">
+        <div class="kicker" style="color:#34d399">Time zones</div>
+        <h2>"What time is that for them?" Answered.</h2>
+        <p>A folder of clocks. Each card shows a city's time now, or at any date and time you set in any zone, and pastes it ready to send.</p>
+        <ul>
+          <li>Pastes like <code>3:30 PM Tue 9 Dec in New York (UTC&minus;05:00)</code></li>
+          <li>Shows how far ahead or behind each city is</li>
+        </ul>
+      </div>
+      <div class="shot win"><img src="img/clocks.png" alt="A time zones folder with New York, London and Johannesburg" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker" style="color:#fbbf24">And the rest</div>
+      <h2>Everything a clipboard should have been.</h2>
+    </div>
+    <div class="grid">
+      <div class="card" style="--acc:#ff8a3d"><div class="dot"></div><h3>Anything you copy</h3><p>Text, formatted text, images, files and app-specific data are captured and put back exactly.</p></div>
+      <div class="card" style="--acc:#f0437a"><div class="dot"></div><h3>History that forgets</h3><p>Up to 500 items, kept in memory only. Set them to expire after 30 seconds, an hour or a day.</p></div>
+      <div class="card" style="--acc:#a78bfa"><div class="dot"></div><h3>Copy text from the screen</h3><p>On Windows, hold <kbd>Ctrl</kbd> and drag over text in any app, even text you can't normally select.</p></div>
+      <div class="card" style="--acc:#34d399"><div class="dot"></div><h3>Stays out of games</h3><p>An ignore list of apps NotClip never touches. Games are added by themselves.</p></div>
+      <div class="card" style="--acc:#38bdf8"><div class="dot"></div><h3>Colour picker</h3><p>Grab the exact colour of any pixel on screen, as hex, RGB or HSL.</p></div>
+      <div class="card" style="--acc:#fbbf24"><div class="dot"></div><h3>Right-to-left text</h3><p>Arabic and other right-to-left text copied from the screen comes out in the right order (Windows).</p></div>
+      <div class="card" style="--acc:#fb7185"><div class="dot"></div><h3>Out of your way</h3><p><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>V</kbd> and other combinations are never touched. Dock the window to any edge.</p></div>
+      <div class="card" style="--acc:#a3e635"><div class="dot"></div><h3>Windows and Linux</h3><p>Windows 10 and 11, and Linux on X11 or XWayland apps under Wayland.</p></div>
+      <div class="card" style="--acc:#c084fc"><div class="dot"></div><h3>Local and private</h3><p>No account and no cloud. History never touches the disk.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="shortcuts" style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker" style="color:#ff8a3d">Shortcuts</div>
+      <h2>It's all Ctrl+V.</h2>
+      <p>Nothing new to learn: NotClip works with the shortcut you already use.</p>
+    </div>
+    <div class="keys">
+      <div><span>Paste (or the next item in Queue mode)</span><span><kbd>Ctrl</kbd> <kbd>V</kbd></span></div>
+      <div><span>Open the picker</span><span>hold <kbd>Ctrl</kbd> <kbd>V</kbd></span></div>
+      <div><span>Paste item 1&ndash;9 from the picker</span><span><kbd>1</kbd>&ndash;<kbd>9</kbd></span></div>
+      <div><span>Switch the picker to bookmarks</span><span><kbd>Tab</kbd></span></div>
+      <div><span>Close the picker</span><span><kbd>Esc</kbd></span></div>
+      <div><span>Copy text from the screen (Windows)</span><span>hold <kbd>Ctrl</kbd> and drag</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="download" class="get">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker" style="color:#ff8a3d">Download</div>
+      <h2>Get NotClip. It's free.</h2>
+      <p>Grab the latest release for your system, or build it yourself.</p>
+    </div>
+    <div class="cols">
+      <div class="card">
+        <h3>Windows and Linux</h3>
+        <p>The Windows installer, the Linux .deb and the portable .tar.gz are on the releases page.</p>
+        <div class="cta" style="justify-content:flex-start;margin-top:22px">
+          <a class="btn primary" href="https://github.com/IMakeCoolShit/NotClip/releases/latest"><svg viewBox="0 0 24 24"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>Latest release</a>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Build from source</h3>
+        <p>Needs the .NET 10 SDK.</p>
+<pre>git clone https://github.com/IMakeCoolShit/NotClip
+cd NotClip
+dotnet run --project src/NotClip -c Release</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="img/logo.png" alt="">NotClip</a>
+    <span>Free software under the <a href="https://github.com/IMakeCoolShit/NotClip/blob/main/LICENSE">GPL-3.0</a>.</span>
+    <span class="socials"><a href="https://github.com/IMakeCoolShit/NotClip">github.com/IMakeCoolShit/NotClip</a><a class="social" href="https://x.com/IMakeCoolShitz" aria-label="X" title="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 1.2h3.7l-8 9.2 9.4 12.4h-7.4l-5.8-7.6-6.6 7.6H.5l8.6-9.8L0 1.2h7.6l5.2 6.9 6.1-6.9zm-1.3 19.4h2L6.5 3.3H4.3l13.3 17.3z"/></svg></a><a class="social" href="https://www.youtube.com/@IMakeCoolShit" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg></a></span>
+  </div>
+</footer>
+
+</body>
+</html>
