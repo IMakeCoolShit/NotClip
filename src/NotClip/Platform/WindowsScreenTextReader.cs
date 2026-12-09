@@ -27,6 +27,8 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
     private const int MAX_VISIBLE_CHARACTERS = 8000;
     private const int MAX_JOINED_GAP_CHARACTERS = 300;
     private const int MAX_LINES = 5000;
+    private const int MAX_LINES_NOT_SHOWN = 60;
+    private static readonly TimeSpan _lineScanBudget = TimeSpan.FromMilliseconds(400);
     private const int MAX_TEXT_LENGTH = 100_000;
     private const int RECT_VALUES = 4;
     private const int MERGE_GAP_PX = 3;
@@ -135,7 +137,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
                 }
             }
 
-            var shared = pattern is not null && HasVisibleText(pattern);
+            var shared = pattern is not null && HasVisibleText(pattern, point);
             return new ScreenTextPlace(shared, !shared || !_leftToRight());
         }
         finally
@@ -154,8 +156,15 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
     private static bool IsIgnoredAt(PixelPoint point) => IgnoreList.IsIgnoredWindow(WindowFromPoint(new WindowPoint(point.X, point.Y)));
 
     /// <summary>True if some of the text is on screen (a peek at its start, not a read of it all).</summary>
-    private static bool HasVisibleText(IUIAutomationTextPattern pattern)
+    private static bool HasVisibleText(IUIAutomationTextPattern pattern, PixelPoint point)
     {
+        // The line under the pointer first: asking for everything visible takes a chat app's whole history, which can
+        // take longer than the system waits.
+        if (LineAt(pattern, point) is { } line)
+        {
+            return HasText(line) || HasText(pattern.DocumentRange);
+        }
+
         if (pattern.GetVisibleRanges() is { Length: > 0 } visible)
         {
             for (var i = 0; i < visible.Length; i++)
@@ -274,7 +283,9 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
             if (!fresh || _owner is null || !IsSame(_automation, _owner, owner))
             {
                 _owner = owner;
-                _lines = VisibleLines(pattern);
+                var box = owner.CurrentBoundingRectangle;
+                var shown = new PixelRect(box.Left, box.Top, Math.Max(0, box.Right - box.Left), Math.Max(0, box.Bottom - box.Top));
+                _lines = LinesAround(pattern, point, shown) is { Count: > 0 } around ? around : VisibleLines(pattern, shown);
                 _readAt = DateTime.UtcNow;
             }
 
@@ -335,7 +346,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
     }
 
     /// <summary>The lines on screen, in the app's order, with where each is drawn; their characters are read when needed.</summary>
-    private static List<TextLine> VisibleLines(IUIAutomationTextPattern pattern)
+    private static List<TextLine> VisibleLines(IUIAutomationTextPattern pattern, PixelRect shown)
     {
         var ranges = new List<IUIAutomationTextRange>();
         if (pattern.GetVisibleRanges() is { } visible)
@@ -389,9 +400,101 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         }
 
         var lines = new List<TextLine>();
+        var watch = Stopwatch.StartNew();
         foreach (var range in ranges)
         {
-            SplitLines(range, lines);
+            if (watch.Elapsed > _lineScanBudget)
+            {
+                break;
+            }
+
+            SplitLines(range, lines, shown, watch);
+        }
+
+        return lines;
+    }
+
+    /// <summary>The line of text under a point, or null if the app can't say (then what's visible is asked instead).</summary>
+    private static IUIAutomationTextRange? LineAt(IUIAutomationTextPattern pattern, PixelPoint point)
+    {
+        try
+        {
+            var range = pattern.RangeFromPoint(new UiaPoint(point.X, point.Y));
+            range?.ExpandToEnclosingUnit(UNIT_LINE);
+            return range;
+        }
+        catch (Exception ex) when (ex is COMException or NotImplementedException or InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The lines on screen, found from the one under the point outwards to the edges of the text's area: as quick in a
+    /// chat app holding years of messages as in a short page. Null if the app can't say what's under a point.
+    /// </summary>
+    private static List<TextLine>? LinesAround(IUIAutomationTextPattern pattern, PixelPoint point, PixelRect shown)
+    {
+        if (shown.Width <= 0 || shown.Height <= 0 || LineAt(pattern, point) is not { } here)
+        {
+            return null;
+        }
+
+        try
+        {
+            var watch = Stopwatch.StartNew();
+            var above = WalkLines(here, -1, shown, watch);
+            var below = WalkLines(here, 1, shown, watch);
+            above.Reverse();
+            if (Where(here) is { } area)
+            {
+                above.Add(new TextLine(here, area));
+            }
+
+            above.AddRange(below);
+            return above;
+        }
+        catch (Exception ex) when (ex is COMException or NotImplementedException or InvalidOperationException)
+        {
+            Trace.TraceWarning($"Finding the lines around the pointer failed: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>Lines one after another from <paramref name="from"/> (up: -1, down: 1) while they're within what's shown.</summary>
+    private static List<TextLine> WalkLines(IUIAutomationTextRange from, int step, PixelRect shown, Stopwatch watch)
+    {
+        var lines = new List<TextLine>();
+        var line = from.Clone();
+        var missed = 0;
+        for (var count = 0; count < MAX_LINES && missed < MAX_LINES_NOT_SHOWN && watch.Elapsed <= _lineScanBudget; count++)
+        {
+            var previous = line.Clone();
+            if (line.Move(UNIT_LINE, step) == 0)
+            {
+                break;
+            }
+
+            line.ExpandToEnclosingUnit(UNIT_LINE);
+            if (line.CompareEndpoints(ENDPOINT_START, previous, ENDPOINT_START) == 0)
+            {
+                break; // It didn't really move: the start or end of the text.
+            }
+
+            var area = Where(line);
+            if (area is { } drawn && drawn.Intersects(shown))
+            {
+                lines.Add(new TextLine(line.Clone(), drawn));
+                missed = 0;
+            }
+            else if (area is { } beyond && (step < 0 ? beyond.Bottom <= shown.Y : beyond.Y >= shown.Bottom))
+            {
+                break; // Past the edge of what's shown.
+            }
+            else
+            {
+                missed++;
+            }
         }
 
         return lines;
@@ -403,23 +506,41 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
     /// over a second. Lines not drawn (scrolled away, hidden) are left out. An app that can't cut its text into lines
     /// gives the stretch as one line, whose letters are all read.
     /// </summary>
-    private static void SplitLines(IUIAutomationTextRange range, List<TextLine> lines)
+    private static void SplitLines(IUIAutomationTextRange range, List<TextLine> lines, PixelRect shown, Stopwatch watch)
     {
+        // Chat apps (Discord, Teams) say their whole history is visible: thousands of lines, nearly all scrolled away.
+        // Only lines inside the text's own area on screen count; the scan stops past its bottom, after a long run of
+        // lines not drawn, or when it has taken long enough, so a gesture never waits on it.
+        var hasShown = shown.Width > 0 && shown.Height > 0;
         try
         {
             var line = range.Clone();
             line.MoveEndpointByRange(ENDPOINT_END, line, ENDPOINT_START);
-            for (var count = 0; count < MAX_LINES && line.MoveEndpointByUnit(ENDPOINT_END, UNIT_LINE, 1) != 0; count++)
+            var anyLine = false;
+            var missed = 0;
+            for (var count = 0; count < MAX_LINES && missed < MAX_LINES_NOT_SHOWN && watch.Elapsed <= _lineScanBudget
+                && line.MoveEndpointByUnit(ENDPOINT_END, UNIT_LINE, 1) != 0; count++)
             {
+                anyLine = true;
                 var last = line.CompareEndpoints(ENDPOINT_END, range, ENDPOINT_END) >= 0;
                 if (last)
                 {
                     line.MoveEndpointByRange(ENDPOINT_END, range, ENDPOINT_END);
                 }
 
-                if (Where(line) is { } area)
+                var area = Where(line);
+                if (area is { } drawn && (!hasShown || drawn.Intersects(shown)))
                 {
-                    lines.Add(new TextLine(line.Clone(), area));
+                    lines.Add(new TextLine(line.Clone(), drawn));
+                    missed = 0;
+                }
+                else if (area is { } below && hasShown && below.Y >= shown.Bottom)
+                {
+                    return; // Past the bottom of what's shown: the rest is further down.
+                }
+                else
+                {
+                    missed++;
                 }
 
                 if (last)
@@ -430,9 +551,9 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
                 line.MoveEndpointByRange(ENDPOINT_START, line, ENDPOINT_END);
             }
 
-            if (lines.Count > 0)
+            if (anyLine)
             {
-                return;
+                return; // Lines found, if none on screen: nothing of this stretch to read.
             }
         }
         catch (Exception ex) when (ex is COMException or NotImplementedException or InvalidOperationException)
@@ -440,6 +561,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
             Trace.TraceWarning($"Finding the lines on screen failed: {ex.Message}");
         }
 
+        // An app that can't cut its text into lines: the stretch as one, read whole.
         lines.Add(new TextLine(range, null));
     }
 
