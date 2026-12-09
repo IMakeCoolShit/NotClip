@@ -373,6 +373,7 @@ internal sealed class ScreenTextOverlay : IDisposable
         private const nint WS_EX_NO_ACTIVATE = 0x8000000;
         private const nint HWND_TOPMOST = -1;
         private const uint SWP_NO_ACTIVATE = 0x0010;
+        private const int UNDERLINE_PX = 3;
 
         private readonly Canvas _canvas = new();
         private bool _closingForGood;
@@ -410,12 +411,23 @@ internal sealed class ScreenTextOverlay : IDisposable
         }
 
         /// <summary>
-        /// Windows: clicks go straight through to the app underneath, and the window never takes focus (a click on the
-        /// fading highlight would otherwise land on NotClip).
+        /// Clicks go straight through to the app underneath, and the window never takes focus (a click on the fading
+        /// highlight would otherwise land on NotClip).
         /// </summary>
         private void MakeClickThrough()
         {
-            if (!OperatingSystem.IsWindows() || TryGetPlatformHandle()?.Handle is not { } handle)
+            if (TryGetPlatformHandle()?.Handle is not { } handle)
+            {
+                return;
+            }
+
+            if (OperatingSystem.IsLinux())
+            {
+                X11Windows.MakeClickThrough(handle);
+                return;
+            }
+
+            if (!OperatingSystem.IsWindows())
             {
                 return;
             }
@@ -435,6 +447,13 @@ internal sealed class ScreenTextOverlay : IDisposable
 
         public void ShowBoxes(IReadOnlyList<PixelRect> boxes, IBrush brush)
         {
+            // Linux without a compositor: nothing is see-through, so a mark would hide the text under it. It's drawn
+            // as a line under the text instead.
+            if (OperatingSystem.IsLinux() && ActualTransparencyLevel == WindowTransparencyLevel.None)
+            {
+                boxes = [.. boxes.Select(box => new PixelRect(box.X, box.Bottom - UNDERLINE_PX, box.Width, UNDERLINE_PX))];
+            }
+
             // Over the screen's work area, so a drag only redraws the marks: a window moved at every step (a drag
             // leftwards) kept showing its old marks until the drag ended.
             var union = boxes.Aggregate((all, box) => all.Union(box));
@@ -450,6 +469,13 @@ internal sealed class ScreenTextOverlay : IDisposable
             }
 
             Place(bounds.Position, bounds.Width / scale, bounds.Height / scale);
+
+            // Linux: the window is cut to the marks, so without a compositor (no see-through windows) the rest of the
+            // screen isn't covered in black.
+            if (OperatingSystem.IsLinux() && TryGetPlatformHandle()?.Handle is { } window)
+            {
+                X11Windows.CutTo(window, [.. boxes.Select(box => new PixelRect(box.X - bounds.X, box.Y - bounds.Y, box.Width, box.Height))]);
+            }
         }
 
         /// <summary>A green clipboard: what's dragged over was copied.</summary>
@@ -492,6 +518,11 @@ internal sealed class ScreenTextOverlay : IDisposable
 
         private void Place(PixelPoint position, double width, double height)
         {
+            if (OperatingSystem.IsLinux() && TryGetPlatformHandle()?.Handle is { } window)
+            {
+                X11Windows.CutTo(window, null);
+            }
+
             if (IsVisible && Position == position && Math.Abs(Width - Math.Max(1, width)) < 0.5 && Math.Abs(Height - Math.Max(1, height)) < 0.5)
             {
                 return;

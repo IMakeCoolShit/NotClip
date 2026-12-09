@@ -95,9 +95,26 @@ internal interface IScreenTextReader : IDisposable
     public Task ClearAppSelectionAsync();
 }
 
-/// <summary>Picks the screen-text pieces for the current OS (Windows only for now).</summary>
+/// <summary>
+/// Picks the screen-text pieces for the current OS: UI Automation on Windows; AT-SPI on an X11 desktop on Linux (a
+/// Wayland session's XWayland included; native Wayland apps can't be watched or read from outside).
+/// </summary>
 internal static class ScreenTextServices
 {
-    public static (IScreenTextTrigger Trigger, IScreenTextReader Reader)? Create(Func<bool> isEnabled, Func<bool> leftToRight) =>
-        OperatingSystem.IsWindows() ? (new WindowsScreenTextTrigger(isEnabled, leftToRight), new WindowsScreenTextReader(leftToRight)) : null;
+    private const string DISPLAY_VARIABLE = "DISPLAY";
+
+    public static (IScreenTextTrigger Trigger, IScreenTextReader Reader)? Create(Func<bool> isEnabled, Func<bool> leftToRight)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return (new WindowsScreenTextTrigger(isEnabled, leftToRight), new WindowsScreenTextReader(leftToRight));
+        }
+
+        if (OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(DISPLAY_VARIABLE)))
+        {
+            return (new X11ScreenTextTrigger(isEnabled), new AtspiScreenTextReader());
+        }
+
+        return null;
+    }
 }
