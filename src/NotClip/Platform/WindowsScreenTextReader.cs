@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 using Avalonia;
+using NotClip.Core;
 
 namespace NotClip.Platform;
 
@@ -341,8 +342,10 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
                 if (!text.Contains(EMBEDDED_OBJECT))
                 {
                     // Pictures and other objects stand in the text as a placeholder: not text, never copied.
+                    // Chrome and Edge give the first letter of a piece of a mixed-direction line a 1-pixel box where
+                    // the piece before it ends, then its real box: the widest is the letter.
                     var boxes = ToRects(character.GetBoundingRectangles());
-                    characters.Add(new CharBox(text, boxes.Count > 0 ? boxes[0] : null, character.Clone()));
+                    characters.Add(new CharBox(text, boxes.Count > 0 ? boxes.MaxBy(box => box.Width) : null, character.Clone()));
                 }
 
                 character.MoveEndpointByRange(ENDPOINT_START, character, ENDPOINT_END);
@@ -435,7 +438,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
     /// Picks the characters drawn inside the area dragged over, read left to right as rows on screen: on one row, those
     /// between the two points; across rows, from the upper point to the row's end, whole rows, then up to the lower
     /// point. Rows come from where the characters are drawn, not from the app. The text keeps the app's own order (so
-    /// right-to-left text reads right) and its own spaces and line breaks. With <paramref name="everything"/>, every
+    /// right-to-left text reads right, see <see cref="ScreenTextOrder"/>) and its own spaces and line breaks. With <paramref name="everything"/>, every
     /// character drawn is taken (the app's own selection, broken into the lines on screen).
     /// </summary>
     private static (ScreenTextSelection? Selection, int First, int Last) Select(List<CharBox> characters, PixelPoint a, PixelPoint b, bool wholeRow, bool everything)
@@ -519,7 +522,8 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         var text = new StringBuilder();
         var boxesByRow = new Dictionary<int, List<PixelRect>>();
         var previousRow = -1;
-        for (var i = first; i <= lastSelected; i++)
+        var texts = characters.Select(character => character.Text).ToList();
+        foreach (var i in ScreenTextOrder.ReadingOrder(texts, boxes, rowOf, first, lastSelected, lineHeight))
         {
             var character = characters[i].Text;
             if (!selected[i])

@@ -16,6 +16,13 @@ namespace NotClip.UI;
 internal sealed class ScreenTextOverlay : IDisposable
 {
     private const int DRAG_THRESHOLD_PX = 4;
+
+    /// <summary>
+    /// Chrome and Edge build what they share with accessibility only once asked: the first check over them finds no text.
+    /// A place without text is checked again this many times while Ctrl is held, even if the pointer stays put.
+    /// </summary>
+    private const int MAX_RECHECKS = 6;
+    private static readonly TimeSpan _recheckDelay = TimeSpan.FromMilliseconds(150);
     private const int HINT_OFFSET_PX = 18;
     private const int MIN_AREA_HEIGHT_PX = 24;
     private const string HINT = "Drag across text to copy it, or click a line";
@@ -42,6 +49,7 @@ internal sealed class ScreenTextOverlay : IDisposable
     private PixelPoint? _pendingCheck;
     private PixelPoint _pointer;
     private bool _checking;
+    private int _rechecks;
     private int _gesture;
     private long _hoverPoint; // The newest hover point (packed X, Y), written on the hook thread.
     private int _hoverPosted;
@@ -79,6 +87,7 @@ internal sealed class ScreenTextOverlay : IDisposable
     {
         _active = true;
         _noText = false;
+        _rechecks = 0;
         _pointer = e.Point;
         _fade.Stop();
         _highlight.Hide();
@@ -155,6 +164,13 @@ internal sealed class ScreenTextOverlay : IDisposable
                 if (!_fade.IsEnabled)
                 {
                     ShowHint(_noText ? NO_TEXT_HINT : HINT, _pointer, _noText);
+                }
+
+                if (!place.TextShared && place.AppSelects && _pendingCheck is null && _rechecks < MAX_RECHECKS)
+                {
+                    _rechecks++;
+                    await Task.Delay(_recheckDelay);
+                    _pendingCheck ??= _pointer;
                 }
             }
         }

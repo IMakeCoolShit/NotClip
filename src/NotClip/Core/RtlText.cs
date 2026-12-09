@@ -164,7 +164,8 @@ internal static class RtlText
 
     private static bool IsMark(Rune rune) => Rune.GetUnicodeCategory(rune) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark;
 
-    private static bool CountsAsRtl(string line)
+    /// <summary>True if a line has at least as many right-to-left letters as left-to-right ones.</summary>
+    public static bool CountsAsRtl(string line)
     {
         var rtl = 0;
         var ltr = 0;
