@@ -133,6 +133,68 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
   section { padding: 72px 0; }
   header { padding-top: 64px; }
 }
+.demo { border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(135deg, rgba(255,138,61,.08), rgba(124,58,237,.08)); padding: 32px; }
+.qd { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; max-width: 880px; margin: 0 auto; }
+.qd-label, .qd-title { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; font-weight: 700; }
+.qd-title { font-size: 18px; letter-spacing: 0; text-transform: none; color: #1a1d29; }
+.qd-items { display: grid; gap: 10px; min-height: 160px; }
+.qd-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #161a26; border: 1px solid var(--line); opacity: 0; transform: translateY(8px); transition: all .35s ease; }
+.qd-item.in { opacity: 1; transform: none; }
+.qd-item.next { border-color: #ff8a3d; box-shadow: 0 0 0 3px rgba(255,138,61,.15); }
+.qd-item.used { opacity: .35; }
+.qd-item.used .qd-t { text-decoration: line-through; }
+.qd-n { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: #2a3040; }
+.qd-item.next .qd-n { background: linear-gradient(135deg, #ff8a3d, #f0437a); }
+.qd-t { flex: 1; font-family: ui-monospace, Consolas, monospace; }
+.qd-k { font-size: 12px; color: var(--muted); }
+.qd-press { margin-top: 18px; height: 34px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.qd-keys kbd { transition: all .15s; }
+.qd-keys.hit kbd { background: #ff8a3d; color: #111; border-color: #ff8a3d; transform: translateY(1px); }
+.qd-form { background: #f5f6fa; color: #1a1d29; border-radius: 16px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+.qd-form label { display: block; font-size: 13px; font-weight: 600; color: #4b5162; margin-bottom: 12px; }
+.qd-field { margin-top: 6px; height: 40px; border-radius: 9px; border: 1.5px solid #d5d8e2; background: #fff; padding: 0 12px; display: flex; align-items: center; font-family: ui-monospace, Consolas, monospace; font-size: 15px; color: #1a1d29; transition: border-color .2s, box-shadow .2s; }
+.qd-field.focus { border-color: #f0437a; box-shadow: 0 0 0 3px rgba(240,67,122,.18); }
+.qd-field.filled { animation: pop .35s ease; }
+@keyframes pop { 0% { background: #ffe7d6; } 100% { background: #fff; } }
+.qd-status { min-height: 20px; font-size: 13px; color: #6b7183; margin-top: 4px; }
+.sub { font-size: 24px; margin: 0 0 12px; }
+.ar { background: radial-gradient(ellipse at top, rgba(16,185,129,.10), transparent 60%); }
+.ar-h { font-size: 22px; margin: 44px 0 8px; }
+.ar-p { color: var(--muted); max-width: 760px; margin: 0 0 22px; }
+.ar-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.ar-card { min-width: 0; border-radius: 16px; padding: 22px; background: #121622; border: 1px solid var(--line); }
+.ar-card.bad { border-color: rgba(248,113,113,.35); }
+.ar-card.good { border-color: rgba(52,211,153,.45); box-shadow: 0 0 0 1px rgba(52,211,153,.15), 0 20px 50px rgba(16,185,129,.08); }
+.ar-tag { font-weight: 700; font-size: 14px; margin-bottom: 16px; }
+.bad .ar-tag { color: #f87171; } .good .ar-tag { color: #34d399; }
+.ar-stage { position: relative; padding-top: 22px; }
+.ar-line, .ar-text, .ar-tryline { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", "Noto Sans", sans-serif; font-size: 21px; line-height: 1.9; color: #f3f4f6; background: #fff1; border-radius: 10px; padding: 8px 14px; position: relative; white-space: nowrap; overflow: hidden; }
+.ar-line mark { background: rgba(61,139,255,.45); color: inherit; border-radius: 2px; }
+.ar-box { position: absolute; top: 6px; bottom: 6px; background: rgba(61,139,255,.40); border-radius: 4px; pointer-events: none; }
+.ar-drag { position: absolute; top: 0; height: 16px; border-top: 2px dashed #9ca3af; }
+.ar-drag::before, .ar-drag::after { content: ""; position: absolute; top: -7px; width: 2px; height: 22px; background: #e5e7eb; }
+.ar-drag::before { left: -1px; } .ar-drag::after { right: -1px; }
+.ar-drag span { position: absolute; top: -26px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ar-out { margin-top: 14px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.ar-out > span { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.ar-got { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; font-size: 18px; padding: 2px 10px; border-radius: 8px; background: #fff1; }
+.ar-note { color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+.ar-text { white-space: normal; }
+.ar-try { margin-top: 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+.ar-tryline { flex: 1; min-width: 300px; cursor: text; user-select: text; }
+.ar-tryline::selection { background: rgba(61,139,255,.55); }
+.ar-foot { color: var(--muted); font-size: 14px; margin-top: 22px; max-width: 860px; }
+.bm-tabs { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 28px; }
+.bm-tabs button { font: inherit; font-weight: 700; font-size: 15px; color: var(--text); background: #161a26; border: 1px solid var(--line); border-radius: 999px; padding: 10px 20px; cursor: pointer; transition: all .2s; }
+.bm-tabs button:hover { border-color: var(--c); }
+.bm-tabs button.on { background: var(--c); border-color: var(--c); color: #fff; box-shadow: 0 8px 24px -6px var(--c); }
+.bm-pane { display: none; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: center; }
+.bm-pane.on { display: grid; animation: fade .4s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.bm-pane .text ul { padding-left: 0; list-style: none; }
+.bm-pane .text li { margin: 8px 0; padding-left: 20px; position: relative; color: var(--muted); }
+.bm-pane .text li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 7px; height: 7px; border-radius: 2px; background: #a78bfa; }
+@media (max-width: 860px) { .qd, .ar-cols, .bm-pane, .bm-pane.on { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -141,7 +203,9 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
   <div class="wrap">
     <a class="brand" href="#"><img src="img/logo.png" alt="">NotClip</a>
     <div class="links">
-      <a class="opt" href="#features">Features</a>
+      <a class="opt" href="#features">Queue</a>
+      <a class="opt" href="#arabic">Arabic</a>
+      <a class="opt" href="#bookmarks">Bookmarks</a>
       <a class="opt" href="#shortcuts">Shortcuts</a>
       <a href="#download">Download</a>
       <a href="https://github.com/IMakeCoolShit/NotClip">GitHub</a>
@@ -171,26 +235,48 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
 <section id="features">
   <div class="wrap">
     <div class="section-head">
-      <div class="kicker" style="color:#ff8a3d">Ctrl+V, but smarter</div>
-      <h2>Copy a few things. Paste them where they go.</h2>
-      <p>NotClip sits in the tray and watches Ctrl+V. A quick tap still pastes; everything else is a choice you make in settings.</p>
+      <div class="kicker" style="color:#ff8a3d">Queue mode</div>
+      <h2>Copy, copy, copy. Paste, paste, paste.</h2>
+      <p>Filling in a form from a password manager, an email and an authenticator app? Copy everything first. Each <kbd>Ctrl</kbd> <kbd>V</kbd> then pastes the next item, in the order you copied them.</p>
     </div>
 
-    <div class="row" style="--acc:#ff8a3d">
+    <div class="demo qd" aria-label="Animation: three items are copied, then each Ctrl+V pastes the next one into a sign-in form">
+      <div class="qd-col">
+        <div class="qd-label">Copied</div>
+        <div class="qd-items">
+          <div class="qd-item"><span class="qd-n">1</span><span class="qd-t">alex.morgan</span><span class="qd-k">Username</span></div>
+          <div class="qd-item"><span class="qd-n">2</span><span class="qd-t">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span><span class="qd-k">Password</span></div>
+          <div class="qd-item"><span class="qd-n">3</span><span class="qd-t">482 913</span><span class="qd-k">Code</span></div>
+        </div>
+        <div class="qd-press"><span class="qd-keys"></span><span class="qd-what"></span></div>
+      </div>
+      <div class="qd-form">
+        <div class="qd-title">Sign in</div>
+        <label>Username<div class="qd-field"></div></label>
+        <label>Password<div class="qd-field"></div></label>
+        <label>Code from your app<div class="qd-field"></div></label>
+        <div class="qd-status"></div>
+      </div>
+    </div>
+
+    <div class="row flip" style="--acc:#ff8a3d;margin-top:56px">
       <div class="text">
-        <div class="kicker" style="color:#ff8a3d">Queue mode</div>
-        <h2>Paste in the order you copied.</h2>
-        <p>Copy a username, then a password, then an order number. Each <kbd>Ctrl</kbd> <kbd>V</kbd> pastes the next one, so filling a form is copy, copy, copy, then paste, paste, paste.</p>
+        <h3 class="sub">Always know what's next</h3>
+        <p>The settings window shows what's waiting and what the next <kbd>Ctrl</kbd> <kbd>V</kbd> will paste. After the last item the clipboard is cleared, so nothing gets pasted twice by mistake.</p>
         <ul>
-          <li>The next item waits in the "Up next" strip</li>
-          <li>After the last one the clipboard is cleared, so nothing gets pasted twice by mistake</li>
-          <li>Or keep Normal mode and use the picker only</li>
+          <li>Prefer a normal clipboard? Use Normal mode and keep just the picker</li>
+          <li>Copied items can expire after 30 seconds, a minute, an hour or a day</li>
+          <li>History is kept in memory only, never written to disk</li>
         </ul>
       </div>
       <div class="shot win"><img src="img/settings.png" alt="NotClip settings with Queue mode on and six items waiting" loading="lazy"></div>
     </div>
+  </div>
+</section>
 
-    <div class="row flip" style="--acc:#f0437a">
+<section id="picker" style="padding-top:0">
+  <div class="wrap">
+    <div class="row" style="--acc:#f0437a">
       <div class="text">
         <div class="kicker" style="color:#f0437a">Picker</div>
         <h2>Hold Ctrl+V to choose.</h2>
@@ -199,49 +285,114 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
           <li><kbd>1</kbd>&ndash;<kbd>9</kbd> pastes straight away, <kbd>Esc</kbd> cancels</li>
           <li>Links, emails, code and colours are labelled at a glance</li>
           <li><kbd>Tab</kbd> switches to your bookmarks</li>
+          <li>Text, formatted text, pictures and files all come back exactly as copied</li>
         </ul>
       </div>
       <div class="shot pad"><img src="img/picker-popup.png" alt="The picker listing recent copies with labels" loading="lazy"></div>
     </div>
+  </div>
+</section>
 
-    <div class="row" style="--acc:#a78bfa">
-      <div class="text">
-        <div class="kicker" style="color:#a78bfa">Bookmarks</div>
-        <h2>The things you paste every day, one click away.</h2>
-        <p>Save anything from your history with the &#9733;, or press <kbd>Ctrl</kbd> <kbd>V</kbd> while the Bookmarks page is open. Clicking a card pastes it into the app you were just in.</p>
-        <ul>
-          <li>Folders for replies, links, signatures, snippets</li>
-          <li>Rename, edit and move cards; pair files and pictures into one</li>
-          <li>Search across every folder</li>
-        </ul>
-      </div>
-      <div class="shot win"><img src="img/bookmarks.png" alt="A bookmark folder of snippets: a quick reply, a meeting link and a signature" loading="lazy"></div>
+<section id="arabic" class="ar">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker" style="color:#34d399">Arabic, Persian, Urdu, Hebrew</div>
+      <h2>Right-to-left text, finally copied right.</h2>
+      <p>Most apps get right-to-left text wrong twice: when you select a line that mixes it with English, and when you copy it out of a PDF. NotClip fixes both.</p>
     </div>
 
-    <div class="row flip" style="--acc:#38bdf8">
-      <div class="text">
-        <div class="kicker" style="color:#38bdf8">Colour palettes</div>
-        <h2>Your brand colours, ready to paste.</h2>
-        <p>A folder of swatches. Pick a colour from anywhere on screen with the eyedropper, or paste a code like <code>#FF8A3D</code> or <code>rgb(255, 138, 61)</code>. A card pastes its hex code.</p>
-        <ul>
-          <li>Hex, RGB and HSL shown on every swatch</li>
-          <li>The Tools page grabs any pixel's exact colour</li>
-        </ul>
+    <h3 class="ar-h">1. Selecting a mixed line</h3>
+    <p class="ar-p">Arabic runs right to left, English and numbers left to right. Apps select in the order the text is stored, not the order you see, so a drag across the middle of the line lights up pieces you never touched.</p>
+    <div class="ar-cols">
+      <div class="ar-card bad">
+        <div class="ar-tag">&#10007; The usual selection</div>
+        <div class="ar-stage"><div class="ar-drag"></div><div class="ar-line" dir="rtl" data-mode="app">موعد Design Review يوم الخميس عبر Zoom</div></div>
+        <div class="ar-out"><span>You get</span><bdi class="ar-got"></bdi></div>
+        <p class="ar-note">You dragged over &ldquo;Design&rdquo;, but the app highlighted &ldquo;Review&rdquo; instead, and that's what you copy.</p>
       </div>
-      <div class="shot win"><img src="img/colours.png" alt="A colour palette folder with orange, pink and purple swatches" loading="lazy"></div>
+      <div class="ar-card good">
+        <div class="ar-tag">&#10003; With NotClip: hold <kbd>Ctrl</kbd> and drag</div>
+        <div class="ar-stage"><div class="ar-drag"></div><div class="ar-line" dir="rtl" data-mode="notclip">موعد Design Review يوم الخميس عبر Zoom</div></div>
+        <div class="ar-out"><span>You get</span><bdi class="ar-got"></bdi></div>
+        <p class="ar-note">One clean highlight, left to right as the line looks, and exactly those words copied in reading order.</p>
+      </div>
     </div>
+    <div class="ar-try"><span>Try it yourself: drag across the middle of this line.</span><div dir="rtl" class="ar-tryline">موعد Design Review يوم الخميس عبر Zoom</div></div>
 
-    <div class="row" style="--acc:#34d399">
-      <div class="text">
-        <div class="kicker" style="color:#34d399">Time zones</div>
-        <h2>"What time is that for them?" Answered.</h2>
-        <p>A folder of clocks. Each card shows a city's time now, or at any date and time you set in any zone, and pastes it ready to send.</p>
-        <ul>
-          <li>Pastes like <code>3:30 PM Tue 9 Dec in New York (UTC&minus;05:00)</code></li>
-          <li>Shows how far ahead or behind each city is</li>
-        </ul>
+    <h3 class="ar-h">2. Copying from a PDF</h3>
+    <p class="ar-p">Many PDFs store Arabic as the shapes drawn on the page, laid out left to right. Copy it and you get the sentence backwards, in letters that won't join, search or spell-check. NotClip spots this the moment you copy and repairs it.</p>
+    <div class="ar-cols">
+      <div class="ar-card bad">
+        <div class="ar-tag">&#10007; Copied from a PDF, pasted as usual</div>
+        <div class="ar-text" dir="rtl">ﻦﻴﻣﻮﻳ ﻝﻼﺧ ﻚﻴﻠﻋ ﺩﺮﻨﺳ ،ﺎﻨﻌﻣ ﻚﻠﺻﺍﻮﺘﻟ ﺍﺮﻜﺷ</div>
+        <p class="ar-note">Reads from the wrong end. Search for &ldquo;شكرا&rdquo; and it isn't found.</p>
       </div>
-      <div class="shot win"><img src="img/clocks.png" alt="A time zones folder with New York, London and Johannesburg" loading="lazy"></div>
+      <div class="ar-card good">
+        <div class="ar-tag">&#10003; The same copy with NotClip running</div>
+        <div class="ar-text" dir="rtl">شكرا لتواصلك معنا، سنرد عليك خلال يومين</div>
+        <p class="ar-note">&ldquo;Thanks for contacting us, we'll reply within two days.&rdquo; In order, with real letters.</p>
+      </div>
+    </div>
+    <p class="ar-foot">Repairing copied text works on Windows and Linux. Copying text from the screen with <kbd>Ctrl</kbd> + drag is on Windows, and works in apps that don't let you select at all. Pasted Arabic stays right to left, even when a line starts with an English word or a number.</p>
+  </div>
+</section>
+
+<section id="bookmarks" style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker" style="color:#a78bfa">Bookmarks</div>
+      <h2>Everything you paste again and again, one click away.</h2>
+      <p>Star anything in your history, or press <kbd>Ctrl</kbd> <kbd>V</kbd> on the Bookmarks page. Click a card and it pastes into the app you were just in. Up to ten folders, three kinds.</p>
+    </div>
+    <div class="bm">
+      <div class="bm-tabs" role="tablist">
+        <button role="tab" class="on" style="--c:#ff8a3d">Snippets</button>
+        <button role="tab" style="--c:#3b82f6">Colour palettes</button>
+        <button role="tab" style="--c:#10b981">Time zones</button>
+        <button role="tab" style="--c:#f0437a">Tools</button>
+      </div>
+      <div class="bm-pane on">
+        <div class="text">
+          <h3 class="sub">Replies, links, signatures, code</h3>
+          <p>A folder for anything: text, links, pictures and files. Give each folder its own colour, then rename, edit, reorder and move cards as you like.</p>
+          <ul>
+            <li>Search every folder at once</li>
+            <li>Links show their site, text shows its length</li>
+            <li>Number keys <kbd>1</kbd>&ndash;<kbd>9</kbd> paste a card</li>
+            <li>In the picker, <kbd>Tab</kbd> opens your bookmarks</li>
+          </ul>
+        </div>
+        <div class="shot win"><img src="img/bookmarks.png" alt="A Snippets folder with a quick reply, a meeting link and a signature" loading="lazy"></div>
+      </div>
+      <div class="bm-pane">
+        <div class="text">
+          <h3 class="sub">Your brand colours, ready to paste</h3>
+          <p>A folder of swatches. Fill it with the eyedropper from anywhere on screen, or paste codes like <code>#FF8A3D</code> or <code>rgb(255, 138, 61)</code>.</p>
+          <ul>
+            <li>Every swatch shows hex, RGB and HSL</li>
+            <li>Click one to paste its hex code</li>
+          </ul>
+        </div>
+        <div class="shot win"><img src="img/colours.png" alt="A colour palette folder with orange, pink and purple swatches" loading="lazy"></div>
+      </div>
+      <div class="bm-pane">
+        <div class="text">
+          <h3 class="sub">&ldquo;What time is that for them?&rdquo;</h3>
+          <p>A folder of clocks. Each card shows a city's time now, or at any date and time you pick, and how far ahead or behind you it is.</p>
+          <ul>
+            <li>Plan a meeting: set a time in any city and every card follows</li>
+            <li>Click one to paste it, like <code>3:30 PM Wed 9 Dec in New York (UTC&minus;05:00)</code></li>
+          </ul>
+        </div>
+        <div class="shot win"><img src="img/clocks.png" alt="A time zones folder with New York, London and Johannesburg" loading="lazy"></div>
+      </div>
+      <div class="bm-pane">
+        <div class="text">
+          <h3 class="sub">Colour picker</h3>
+          <p>Grab the exact colour of any pixel on your screen. It's copied the moment you click, as hex, RGB or HSL, and can go straight into a colour folder.</p>
+        </div>
+        <div class="shot win"><img src="img/tools.png" alt="The colour picker showing #FF8A3D" loading="lazy"></div>
+      </div>
     </div>
   </div>
 </section>
@@ -258,7 +409,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
       <div class="card" style="--acc:#a78bfa"><div class="dot"></div><h3>Copy text from the screen</h3><p>On Windows, hold <kbd>Ctrl</kbd> and drag over text in any app, even text you can't normally select.</p></div>
       <div class="card" style="--acc:#34d399"><div class="dot"></div><h3>Stays out of games</h3><p>An ignore list of apps NotClip never touches. Games are added by themselves.</p></div>
       <div class="card" style="--acc:#38bdf8"><div class="dot"></div><h3>Colour picker</h3><p>Grab the exact colour of any pixel on screen, as hex, RGB or HSL.</p></div>
-      <div class="card" style="--acc:#fbbf24"><div class="dot"></div><h3>Right-to-left text</h3><p>Arabic and other right-to-left text copied from the screen comes out in the right order (Windows).</p></div>
+      <div class="card" style="--acc:#fbbf24"><div class="dot"></div><h3>Right-to-left text</h3><p>Arabic copied from PDFs is repaired the moment you copy it. <a href="#arabic">See how</a>.</p></div>
       <div class="card" style="--acc:#fb7185"><div class="dot"></div><h3>Out of your way</h3><p><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>V</kbd> and other combinations are never touched. Dock the window to any edge.</p></div>
       <div class="card" style="--acc:#a3e635"><div class="dot"></div><h3>Windows and Linux</h3><p>Windows 10 and 11, and Linux on X11 or XWayland apps under Wayland.</p></div>
       <div class="card" style="--acc:#c084fc"><div class="dot"></div><h3>Local and private</h3><p>No account and no cloud. History never touches the disk.</p></div>
@@ -318,5 +469,74 @@ dotnet run --project src/NotClip -c Release</pre>
   </div>
 </footer>
 
+<script>
+(function () {
+  // Queue demo
+  var items = document.querySelectorAll('.qd-item'), fields = document.querySelectorAll('.qd-field');
+  var keys = document.querySelector('.qd-keys'), what = document.querySelector('.qd-what'), status = document.querySelector('.qd-status');
+  var values = ['alex.morgan', '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022', '482913'];
+  var steps = [], t;
+  function press(k, w) { keys.innerHTML = k.map(function (x) { return '<kbd>' + x + '</kbd>'; }).join(' '); what.textContent = w; keys.classList.add('hit'); setTimeout(function () { keys.classList.remove('hit'); }, 260); }
+  function reset() { items.forEach(function (i) { i.className = 'qd-item'; }); fields.forEach(function (f) { f.className = 'qd-field'; f.textContent = ''; }); keys.innerHTML = ''; what.textContent = ''; status.textContent = ''; }
+  steps.push([600, reset]);
+  ['from the password manager', 'from the password manager', 'from the authenticator app'].forEach(function (src, i) {
+    steps.push([1000, function () { press(['Ctrl', 'C'], 'copy ' + src); items[i].classList.add('in'); }]);
+  });
+  steps.push([1200, function () { items[0].classList.add('next'); fields[0].classList.add('focus'); keys.innerHTML = ''; what.textContent = ''; status.textContent = 'Up next: alex.morgan'; }]);
+  [0, 1, 2].forEach(function (i) {
+    steps.push([1000, function () {
+      press(['Ctrl', 'V'], 'paste #' + (i + 1));
+      fields[i].textContent = values[i]; fields[i].classList.add('filled');
+      items[i].classList.remove('next'); items[i].classList.add('used');
+      if (i < 2) { items[i + 1].classList.add('next'); status.textContent = 'Up next: ' + items[i + 1].querySelector('.qd-t').textContent; }
+      else { status.textContent = 'All pasted. Clipboard cleared.'; }
+    }]);
+    if (i < 2) steps.push([700, function () { press(['Tab'], 'next field'); fields[i].classList.remove('focus'); fields[i + 1].classList.add('focus'); }]);
+  });
+  steps.push([3200, function () { fields[2].classList.remove('focus'); }]);
+  var s = 0;
+  function run() { var st = steps[s]; st[1](); s = (s + 1) % steps.length; t = setTimeout(run, st[0]); }
+  run();
+
+  // Arabic selection demo: the same drag (left to right, middle of the line) on both lines
+  // The drag: from the left end of the Arabic word to the right end of "Design" (between Design and Review).
+  var ARABIC_WORD = 'الخميس', ENGLISH_WORD = 'Design';
+  function layout() {
+    document.querySelectorAll('.ar-line').forEach(function (line) {
+      var text = line.dataset.text || (line.dataset.text = line.textContent);
+      line.textContent = text;
+      var node = line.firstChild, box = line.getBoundingClientRect();
+      var r = document.createRange(), chars = [];
+      for (var i = 0; i < text.length; i++) { r.setStart(node, i); r.setEnd(node, i + 1); var b = r.getBoundingClientRect(); chars.push({ l: b.left, r: b.right, c: (b.left + b.right) / 2 }); }
+      var aEnd = text.indexOf(ARABIC_WORD) + ARABIC_WORD.length - 1, eEnd = text.indexOf(ENGLISH_WORD) + ENGLISH_WORD.length - 1;
+      var x1 = chars[aEnd].l - 2, x2 = chars[eEnd].r + 2;
+      var stage = line.parentNode, sb = stage.getBoundingClientRect(), drag = stage.querySelector('.ar-drag');
+      drag.style.left = (x1 - sb.left) + 'px'; drag.style.width = (x2 - x1) + 'px';
+      drag.innerHTML = '<span style="left:-4px">drag from</span><span style="right:-4px">to</span>';
+      var got;
+      if (line.dataset.mode === 'app') {
+        var lo = eEnd + 1, hi = aEnd + 1;
+        line.innerHTML = '';
+        line.append(text.slice(0, lo)); var m = document.createElement('mark'); m.textContent = text.slice(lo, hi); line.append(m); line.append(text.slice(hi));
+        got = text.slice(lo, hi);
+      } else {
+        var keep = '';
+        chars.forEach(function (ch, i) { if (ch.c >= x1 && ch.c <= x2) keep += text[i]; });
+        var hl = document.createElement('div'); hl.className = 'ar-box'; hl.style.left = (x1 - box.left) + 'px'; hl.style.width = (x2 - x1) + 'px'; line.appendChild(hl);
+        got = keep;
+      }
+      line.closest('.ar-card').querySelector('.ar-got').textContent = got.replace(/\s+/g, ' ').trim();
+    });
+  }
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(layout);
+  var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(layout, 150); });
+
+  // Bookmarks tabs
+  var tabs = document.querySelectorAll('.bm-tabs button'), panes = document.querySelectorAll('.bm-pane'), cur = 0, auto;
+  function show(i) { cur = i; tabs.forEach(function (b, j) { b.classList.toggle('on', i === j); }); panes.forEach(function (p, j) { p.classList.toggle('on', i === j); }); }
+  tabs.forEach(function (b, i) { b.addEventListener('click', function () { clearInterval(auto); show(i); }); });
+  auto = setInterval(function () { show((cur + 1) % tabs.length); }, 6000);
+})();
+</script>
 </body>
 </html>
