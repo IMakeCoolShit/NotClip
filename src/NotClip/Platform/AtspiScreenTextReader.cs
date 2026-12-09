@@ -37,6 +37,8 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
     private const int STATE_SHOWING = 25;
     private const uint ROLE_PASSWORD_TEXT = 40;
     private const int MAX_DEPTH = 64;
+    private const int WAKE_WAIT_MS = 1500;
+    private const int WAKE_POLL_MS = 100;
     private const int MAX_WOKEN = 512;
     private const int MAX_CHILDREN = 1000;
     private const int MAX_BLOCK_LENGTH = 20_000;
@@ -66,6 +68,7 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
     private List<Segment> _segments = [];
     private Node? _scope;
     private DateTime _readAt;
+    private bool _reread;
     private PixelPoint _start;
 
     /// <summary>Writes a call's arguments (by reference: the writer is a struct, and a copy's writes would be lost).</summary>
@@ -119,12 +122,34 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
     public Task<bool> BeginAsync(PixelPoint start) => RunAsync(() =>
     {
         _start = start;
+        _reread = false;
         return LoadAsync(start);
     }, false);
 
-    public Task<ScreenTextSelection?> LineAsync() => RunAsync(() => PickAsync(_start, _start, wholeRow: true), null);
+    public Task<ScreenTextSelection?> LineAsync() => RunAsync(() => PickFreshAsync(_start, _start, wholeRow: true), null);
 
-    public Task<ScreenTextSelection?> SelectAsync(PixelPoint end) => RunAsync(() => PickAsync(_start, end, wholeRow: false), null);
+    public Task<ScreenTextSelection?> SelectAsync(PixelPoint end) => RunAsync(() => PickFreshAsync(_start, end, wholeRow: false), null);
+
+    /// <summary>
+    /// What's selected; where the kept read of the screen gives nothing (taken as an app was still bringing out its page,
+    /// just after it was woken), the screen is read again, once a drag.
+    /// </summary>
+    private async Task<ScreenTextSelection?> PickFreshAsync(PixelPoint from, PixelPoint to, bool wholeRow)
+    {
+        if (await PickAsync(from, to, wholeRow).ConfigureAwait(false) is { } selection)
+        {
+            return selection;
+        }
+
+        if (_reread)
+        {
+            return null;
+        }
+
+        _reread = true;
+        _readAt = DateTime.MinValue;
+        return await LoadAsync(from).ConfigureAwait(false) ? await PickAsync(from, to, wholeRow).ConfigureAwait(false) : null;
+    }
 
     /// <summary>
     /// The app's own copy isn't asked for here: AT-SPI apps give their text in reading order, so NotClip's is the copy.
@@ -264,9 +289,29 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
             return null;
         }
 
-        await WakeAsync(frame.Value).ConfigureAwait(false);
-        var chain = new List<Node> { frame.Value };
-        var current = frame.Value;
+        // Woken just now, the app shares its page a moment later: it's waited for, so the first drag copies too.
+        var chain = await DescendAsync(frame.Value, point).ConfigureAwait(false);
+        if (await WakeAsync(frame.Value).ConfigureAwait(false))
+        {
+            var waited = Stopwatch.StartNew();
+            while (!await AnyTextAsync(chain).ConfigureAwait(false) && waited.ElapsedMilliseconds < WAKE_WAIT_MS)
+            {
+                await Task.Delay(WAKE_POLL_MS).ConfigureAwait(false);
+                chain = await DescendAsync(frame.Value, point).ConfigureAwait(false);
+            }
+        }
+
+        return chain;
+    }
+
+    private async Task<bool> AnyTextAsync(List<Node> chain) =>
+        (await Task.WhenAll(chain.Skip(1).Select(InterfacesAsync)).ConfigureAwait(false)).Any(interfaces => interfaces.Contains(TEXT));
+
+    /// <summary>The objects from the window down to the one under the point.</summary>
+    private async Task<List<Node>> DescendAsync(Node frame, PixelPoint point)
+    {
+        var chain = new List<Node> { frame };
+        var current = frame;
         for (var depth = 0; depth < MAX_DEPTH; depth++)
         {
             var child = await CallAsync(current, COMPONENT, "GetAccessibleAtPoint", "iiu", (ref MessageWriter writer) =>
@@ -290,13 +335,13 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
     /// <summary>
     /// Chrome and the apps built on it (Discord, Teams, VS Code) share a page's text only once they see a screen reader
     /// at work, which they tell by its asking for an object's relations and attributes: asked once per window. Its text
-    /// follows a moment later, picked up by the next check.
+    /// follows a moment later. True if it was asked just now.
     /// </summary>
-    private async Task WakeAsync(Node frame)
+    private async Task<bool> WakeAsync(Node frame)
     {
         if (!_woken.TryAdd(frame, 0))
         {
-            return;
+            return false;
         }
 
         if (_woken.Count > MAX_WOKEN)
@@ -308,6 +353,7 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
         await Task.WhenAll(
             QuietlyAsync(CallAsync(frame, ACCESSIBLE, "GetRelationSet", null, null, (_, _) => true), false),
             QuietlyAsync(CallAsync(frame, ACCESSIBLE, "GetAttributes", null, null, (_, _) => true), false)).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>The app's window at the point (the active one where several hold it), told by the process that owns it.</summary>
@@ -544,6 +590,24 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
 
     /// <summary>A string split into what AT-SPI counts as characters (Unicode code points, not UTF-16 units).</summary>
     private static string[] Letters(string text) => [.. text.EnumerateRunes().Select(rune => rune.ToString())];
+
+    /// <summary>
+    /// Connects at once: Chrome and the apps built on it see whether accessibility is on only when they start, so it's
+    /// said to be on as early as possible, before the apps opened after NotClip.
+    /// </summary>
+    public AtspiScreenTextReader() => _ = ConnectEarlyAsync();
+
+    private async Task ConnectEarlyAsync()
+    {
+        try
+        {
+            await ConnectAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Screen text: connecting to the accessibility bus failed: {ex.Message}");
+        }
+    }
 
     private async Task<bool> ConnectAsync()
     {
