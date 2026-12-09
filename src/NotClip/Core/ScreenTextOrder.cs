@@ -17,14 +17,18 @@ internal static class ScreenTextOrder
     /// The characters from <paramref name="first"/> to <paramref name="last"/> in reading order: the app's order, except
     /// on a mostly right-to-left line whose pieces the app gave from left to right, where the pieces are put right to
     /// left (the order a right-to-left line is read in). Characters without a box stay with the piece before them.
+    /// A line's direction is the app's (<paramref name="rowDirections"/>, true for right to left) where it gives one;
+    /// otherwise a line counts as right to left if it has at least as many right-to-left letters as others.
     /// </summary>
-    public static List<int> ReadingOrder(IReadOnlyList<string> texts, IReadOnlyList<PixelRect?> boxes, IReadOnlyList<int> rowOf, int first, int last, double lineHeight)
+    public static List<int> ReadingOrder(IReadOnlyList<string> texts, IReadOnlyList<PixelRect?> boxes, IReadOnlyList<int> rowOf, int first, int last, double lineHeight,
+        IReadOnlyDictionary<int, bool>? rowDirections = null)
     {
         var order = new List<int>(Math.Max(0, last - first + 1));
         var tolerance = Math.Max(MIN_ADJACENT_PX, lineHeight * ADJACENT_FACTOR);
         // Whether a line reads right to left depends on all of it, not on the part dragged over.
         var rtlRows = Enumerable.Range(0, texts.Count).Where(i => rowOf[i] >= 0).GroupBy(i => rowOf[i])
-            .Where(row => RtlText.CountsAsRtl(string.Concat(row.Select(i => texts[i])))).Select(row => row.Key).ToHashSet();
+            .Where(row => rowDirections is not null && rowDirections.TryGetValue(row.Key, out var rtl) ? rtl : RtlText.CountsAsRtl(string.Concat(row.Select(i => texts[i]))))
+            .Select(row => row.Key).ToHashSet();
         var span = new List<int>();
         var spanRow = -1;
         for (var i = first; i <= last; i++)
@@ -80,9 +84,9 @@ internal static class ScreenTextOrder
             return span;
         }
 
-        // The spaces between pieces sit at a piece's edge, which is no longer between the same pieces once they're
-        // turned round: put one back between each two pieces instead.
-        var spaces = new Queue<int>();
+        // The spaces at a piece's edge are no longer between the same pieces once they're turned round. Each goes back
+        // where it's drawn: in the gap between the two pieces it sits between on screen (pieces that touch get none).
+        var spaces = new List<int>();
         var cores = new List<List<int>>();
         foreach (var piece in pieces)
         {
@@ -90,30 +94,46 @@ internal static class ScreenTextOrder
             var end = piece.Count;
             while (start < end && string.IsNullOrWhiteSpace(texts[piece[start]]))
             {
-                spaces.Enqueue(piece[start++]);
+                spaces.Add(piece[start++]);
             }
 
             while (end > start && string.IsNullOrWhiteSpace(texts[piece[end - 1]]))
             {
-                spaces.Enqueue(piece[--end]);
+                spaces.Add(piece[--end]);
             }
 
-            cores.Add(piece.GetRange(start, end - start));
+            if (end > start)
+            {
+                cores.Add(piece.GetRange(start, end - start));
+            }
         }
 
         cores.Reverse();
         var ordered = new List<int>(span.Count);
         for (var p = 0; p < cores.Count; p++)
         {
-            if (p > 0 && spaces.Count > 0)
+            if (p > 0 && Extent(boxes, cores[p]) is { } left && Extent(boxes, cores[p - 1]) is { } right)
             {
-                ordered.Add(spaces.Dequeue());
+                var between = spaces.FirstOrDefault(i => boxes[i] is { } box && box.X + (box.Width / 2.0) >= left.Right - tolerance
+                    && box.X + (box.Width / 2.0) <= right.Left + tolerance, -1);
+                if (between >= 0)
+                {
+                    spaces.Remove(between);
+                    ordered.Add(between);
+                }
             }
 
             ordered.AddRange(cores[p]);
         }
 
         return ordered;
+    }
+
+    /// <summary>Where a piece is drawn, from its leftmost box to its rightmost.</summary>
+    private static (int Left, int Right)? Extent(IReadOnlyList<PixelRect?> boxes, List<int> piece)
+    {
+        var drawn = piece.Where(i => boxes[i] is not null).Select(i => boxes[i]!.Value).ToList();
+        return drawn.Count == 0 ? null : (drawn.Min(box => box.X), drawn.Max(box => box.Right));
     }
 
     /// <summary>True if <paramref name="next"/> is drawn right after <paramref name="previous"/>, on either side.</summary>

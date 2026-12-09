@@ -17,7 +17,10 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
 {
     private const string CUI_AUTOMATION_CLSID = "ff48dba4-60ef-4201-aa87-54103eef594e";
     private const int TEXT_PATTERN_ID = 10014;
+    private const int TEXT_FLOW_DIRECTIONS_ATTRIBUTE_ID = 40028;
+    private const int FLOW_RIGHT_TO_LEFT = 1;
     private const int UNIT_CHARACTER = 0;
+    private const int UNIT_LINE = 3;
     private const int ENDPOINT_START = 0;
     private const int ENDPOINT_END = 1;
     private const int MAX_ANCESTORS = 64;
@@ -314,7 +317,19 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         {
             for (var i = 0; i < visible.Length; i++)
             {
-                ranges.Add(visible.GetElement(i));
+                // Widened to whole lines, stretches can overlap (browsers give one a line): each starts where the last ended.
+                var range = WholeLines(visible.GetElement(i));
+                if (ranges.Count > 0 && range.CompareEndpoints(ENDPOINT_START, ranges[^1], ENDPOINT_END) < 0)
+                {
+                    if (range.CompareEndpoints(ENDPOINT_END, ranges[^1], ENDPOINT_END) <= 0)
+                    {
+                        continue;
+                    }
+
+                    range.MoveEndpointByRange(ENDPOINT_START, ranges[^1], ENDPOINT_END);
+                }
+
+                ranges.Add(range);
             }
         }
 
@@ -324,6 +339,40 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         }
 
         return ReadRanges(ranges);
+    }
+
+    /// <summary>
+    /// A visible stretch of text widened to whole lines. Some apps (WPF) work out what's visible from the window's
+    /// top-left and bottom-right corners, which on a right-to-left line are its end and its start: the first line would
+    /// start at its last word, and the last line stop after its first.
+    /// </summary>
+    private static IUIAutomationTextRange WholeLines(IUIAutomationTextRange range)
+    {
+        try
+        {
+            var first = range.Clone();
+            first.MoveEndpointByRange(ENDPOINT_END, first, ENDPOINT_START);
+            first.ExpandToEnclosingUnit(UNIT_LINE);
+            if (first.CompareEndpoints(ENDPOINT_START, range, ENDPOINT_START) < 0)
+            {
+                range.MoveEndpointByRange(ENDPOINT_START, first, ENDPOINT_START);
+            }
+
+            var last = range.Clone();
+            last.MoveEndpointByRange(ENDPOINT_START, last, ENDPOINT_END);
+            last.ExpandToEnclosingUnit(UNIT_LINE);
+            if (last.CompareEndpoints(ENDPOINT_END, range, ENDPOINT_END) > 0)
+            {
+                range.MoveEndpointByRange(ENDPOINT_END, last, ENDPOINT_END);
+            }
+        }
+        catch (Exception ex) when (ex is COMException or NotImplementedException or InvalidOperationException)
+        {
+            // The app can't say where its lines are: the stretch as it gave it.
+            Trace.TraceWarning($"Widening visible text to whole lines failed: {ex.Message}");
+        }
+
+        return range;
     }
 
     /// <summary>Every character of some stretches of the app's text, in its order, with its box.</summary>
@@ -523,7 +572,17 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         var boxesByRow = new Dictionary<int, List<PixelRect>>();
         var previousRow = -1;
         var texts = characters.Select(character => character.Text).ToList();
-        foreach (var i in ScreenTextOrder.ReadingOrder(texts, boxes, rowOf, first, lastSelected, lineHeight))
+
+        // The lines dragged over, whole, put in reading order before cutting to the selection: where an app's order isn't
+        // the reading order, what lies between the first and last character selected differs between the two.
+        var selectedRows = Enumerable.Range(first, lastSelected - first + 1).Where(i => selected[i]).Select(i => rowOf[i]).ToHashSet();
+        var lineIndexes = Enumerable.Range(0, characters.Count).Where(i => rowOf[i] >= 0 && selectedRows.Contains(rowOf[i])).ToList();
+        var (lineFirst, lineLast) = (Math.Min(first, lineIndexes.Min()), Math.Max(lastSelected, lineIndexes.Max()));
+        var directions = RowDirections(characters, boxes, rowOf, lineFirst, lineLast);
+        var reading = ScreenTextOrder.ReadingOrder(texts, boxes, rowOf, lineFirst, lineLast, lineHeight, directions);
+        var from = reading.FindIndex(i => selected[i]);
+        var to = reading.FindLastIndex(i => selected[i]);
+        foreach (var i in reading.Skip(from).Take(to - from + 1))
         {
             var character = characters[i].Text;
             if (!selected[i])
@@ -567,6 +626,37 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
 
         var result = text.ToString().Trim();
         return (result.Length == 0 ? null : new ScreenTextSelection(result, [.. boxesByRow.Values.SelectMany(MergeRuns)]), first, lastSelected);
+    }
+
+    /// <summary>
+    /// Which lines run right to left, as the app says (the direction of the paragraph a line is in, so a line of mostly
+    /// English words in an Arabic paragraph is still right to left). Lines the app says nothing about are left out.
+    /// </summary>
+    private static Dictionary<int, bool> RowDirections(List<CharBox> characters, PixelRect?[] boxes, int[] rowOf, int first, int last)
+    {
+        var directions = new Dictionary<int, bool>();
+        for (var i = first; i <= last; i++)
+        {
+            if (boxes[i] is null || rowOf[i] < 0 || directions.ContainsKey(rowOf[i]) || string.IsNullOrWhiteSpace(characters[i].Text))
+            {
+                continue;
+            }
+
+            try
+            {
+                // A number, or a "mixed" or "not supported" object when the app can't say.
+                if (characters[i].Range.GetAttributeValue(TEXT_FLOW_DIRECTIONS_ATTRIBUTE_ID) is int flow)
+                {
+                    directions[rowOf[i]] = (flow & FLOW_RIGHT_TO_LEFT) != 0;
+                }
+            }
+            catch (Exception ex) when (ex is COMException or NotImplementedException or InvalidCastException)
+            {
+                Trace.TraceWarning($"Reading a line's direction failed: {ex.Message}");
+            }
+        }
+
+        return directions;
     }
 
     /// <summary>

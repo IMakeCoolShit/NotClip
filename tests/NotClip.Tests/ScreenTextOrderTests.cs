@@ -63,8 +63,9 @@ public sealed class ScreenTextOrderTests
     [Fact]
     public void ReadingOrder_EdgeMixedLine_PartDraggedOverKeepsTheEnglishWordFirst()
     {
-        // The drag from the user's report: "يوم الخميس" and "Design", with "عبر" between them in Edge's order.
-        var from = Array.FindIndex(_edgeLine, character => character.Text == "ي");
+        // The drag from the user's report: "يوم الخميس" and "Design", with "عبر" between them in Edge's order. It starts
+        // at the space drawn between "يوم" and "Design", which Edge lists just before "يوم".
+        var from = Array.FindIndex(_edgeLine, character => character.Text == "ي") - 1;
         var to = Array.FindLastIndex(_edgeLine, character => character.Text == "n");
         var text = Read(_edgeLine, from, to);
         Assert.StartsWith("Design", text, StringComparison.Ordinal);
@@ -77,6 +78,22 @@ public sealed class ScreenTextOrderTests
         // "Review" and "موعد": more English than Arabic dragged over, but the line is Arabic.
         var from = Array.FindIndex(_edgeLine, character => character.Text == "R");
         Assert.Equal("موعد Review", Read(_edgeLine, from, _edgeLine.Length - 1).Trim());
+    }
+
+    [Fact]
+    public void ReadingOrder_AppSaysTheLineIsRightToLeft_ReversesEvenAMostlyEnglishLine()
+    {
+        // "Machine Learning يوم" wrapped in an Arabic paragraph, given left to right as drawn: "يوم", then the English.
+        var line = new[] { ("ي", 0, 10), ("و", 10, 10), ("م", 20, 10), (" ", 30, 8), ("M", 60, 12), ("a", 72, 10), ("c", 82, 10), ("h", 92, 10), (" ", 102, 8), ("L", 110, 10), ("e", 120, 10) };
+        var texts = line.Select(character => character.Item1).ToList();
+        var boxes = line.Select(character => (PixelRect?)new PixelRect(character.Item2, TOP, character.Item3, HEIGHT)).ToList();
+        var rows = Enumerable.Repeat(0, line.Length).ToList();
+
+        var asTold = ScreenTextOrder.ReadingOrder(texts, boxes, rows, 0, line.Length - 1, HEIGHT, new Dictionary<int, bool> { [0] = true });
+        var guessed = ScreenTextOrder.ReadingOrder(texts, boxes, rows, 0, line.Length - 1, HEIGHT);
+
+        Assert.StartsWith("Mach Le", string.Concat(asTold.Select(i => texts[i])), StringComparison.Ordinal);
+        Assert.StartsWith("يوم", string.Concat(guessed.Select(i => texts[i])), StringComparison.Ordinal);
     }
 
     [Fact]

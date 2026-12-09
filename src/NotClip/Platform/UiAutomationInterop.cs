@@ -199,7 +199,8 @@ internal interface IUIAutomationTextRange
 
     public void FindText();
 
-    public void GetAttributeValue();
+    [return: MarshalAs(UnmanagedType.Struct)]
+    public object GetAttributeValue(int attributeId);
 
     [return: MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_R8)]
     public double[]? GetBoundingRectangles();
