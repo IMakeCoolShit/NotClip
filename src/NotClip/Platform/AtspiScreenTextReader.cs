@@ -51,6 +51,7 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
     private static readonly TimeSpan _readBudget = TimeSpan.FromMilliseconds(700);
     private static readonly TimeSpan _snapshotLifetime = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan _appsLifetime = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _wakeSettle = TimeSpan.FromSeconds(3);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly SemaphoreSlim _connectGate = new(1, 1);
@@ -68,6 +69,7 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
     private List<Segment> _segments = [];
     private Node? _scope;
     private DateTime _readAt;
+    private DateTime _wokeAt = DateTime.MinValue;
     private bool _reread;
     private PixelPoint _start;
 
@@ -136,6 +138,15 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
     /// </summary>
     private async Task<ScreenTextSelection?> PickFreshAsync(PixelPoint from, PixelPoint to, bool wholeRow)
     {
+        // Read while the page was still being laid out after its app was woken, where its words are drawn may be
+        // wrong: it's read again before anything is picked from it.
+        if (IsUnsettled && !_reread)
+        {
+            _reread = true;
+            _readAt = DateTime.MinValue;
+            await LoadAsync(from).ConfigureAwait(false);
+        }
+
         if (await PickAsync(from, to, wholeRow).ConfigureAwait(false) is { } selection)
         {
             return selection;
@@ -228,7 +239,7 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
             return false;
         }
 
-        if (_scope == scope && _segments.Count > 0 && DateTime.UtcNow - _readAt < _snapshotLifetime)
+        if (_scope == scope && _segments.Count > 0 && DateTime.UtcNow - _readAt < _snapshotLifetime && !IsUnsettled)
         {
             return true;
         }
@@ -307,6 +318,9 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
     private async Task<bool> AnyTextAsync(List<Node> chain) =>
         (await Task.WhenAll(chain.Skip(1).Select(InterfacesAsync)).ConfigureAwait(false)).Any(interfaces => interfaces.Contains(TEXT));
 
+    /// <summary>True while the kept read was taken soon after an app was woken, before its page settled.</summary>
+    private bool IsUnsettled => _readAt - _wokeAt < _wakeSettle;
+
     /// <summary>The objects from the window down to the one under the point.</summary>
     private async Task<List<Node>> DescendAsync(Node frame, PixelPoint point)
     {
@@ -350,6 +364,7 @@ internal sealed class AtspiScreenTextReader : IScreenTextReader
             _woken.TryAdd(frame, 0);
         }
 
+        _wokeAt = DateTime.UtcNow;
         await Task.WhenAll(
             QuietlyAsync(CallAsync(frame, ACCESSIBLE, "GetRelationSet", null, null, (_, _) => true), false),
             QuietlyAsync(CallAsync(frame, ACCESSIBLE, "GetAttributes", null, null, (_, _) => true), false)).ConfigureAwait(false);
