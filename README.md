@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://imakecoolshit.github.io/NotClip/img/logo.png" width="96" alt="NotClip logo">
+</p>
+
 <h1 align="center">NotClip</h1>
 
 <p align="center">
@@ -7,7 +11,12 @@
 
 <p align="center">
   <a href="https://github.com/IMakeCoolShit/NotClip/releases/latest"><b>Download</b></a> ·
+  <a href="https://imakecoolshit.github.io/NotClip/"><b>Website</b></a> ·
   Windows and Linux · Free and open source (GPL-3.0)
+</p>
+
+<p align="center">
+  <img src="https://imakecoolshit.github.io/NotClip/img/picker.png" alt="Holding Ctrl+V opens the picker with recent copies">
 </p>
 
 NotClip sits in the tray and changes how **Ctrl+V** works. It keeps a history of everything you copy, and
