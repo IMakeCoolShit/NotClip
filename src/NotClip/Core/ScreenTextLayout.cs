@@ -11,6 +11,7 @@ namespace NotClip.Core;
 internal static class ScreenTextLayout
 {
     private const int MERGE_GAP_PX = 3;
+    private const char LINE_BREAK = '\n';
     private const double TALL_BOX_FACTOR = 1.6;
     private const int MIN_MIRRORED_PAIRS = 3;
 
@@ -91,6 +92,48 @@ internal static class ScreenTextLayout
         return result;
     }
 
+    /// <summary>
+    /// Where letters the app skipped are drawn: the gap between the letters either side of them on the line, shared
+    /// out in reading order (rightwards, or leftwards where the line runs right to left); with nothing before them, just
+    /// before the letter after them. Null boxes where it can't be told.
+    /// </summary>
+    public static PixelRect?[] GapBoxes(PixelRect? before, PixelRect? after, int count, bool rightToLeft = false)
+    {
+        var boxes = new PixelRect?[count];
+        if (count > 0 && before is null && after is { } next)
+        {
+            // Nothing before them (the start of a stretch): as wide as the letter after them, just before it.
+            for (var i = 0; i < count; i++)
+            {
+                var x = rightToLeft ? next.Right + ((count - 1 - i) * next.Width) : next.X - ((count - i) * next.Width);
+                boxes[i] = new PixelRect(x, next.Y, next.Width, next.Height);
+            }
+
+            return boxes;
+        }
+
+        if (count == 0 || before is not { } left || after is not { } right || Math.Abs((left.Y + (left.Height / 2)) - (right.Y + (right.Height / 2))) > left.Height / 2)
+        {
+            return boxes;
+        }
+
+        var leftwards = right.Right <= left.X;
+        var (from, to) = leftwards ? (right.Right, left.X) : (left.Right, right.X);
+        if (to - from < count)
+        {
+            return boxes;
+        }
+
+        var width = (to - from) / count;
+        for (var i = 0; i < count; i++)
+        {
+            var x = leftwards ? to - ((i + 1) * width) : from + (i * width);
+            boxes[i] = new PixelRect(x, Math.Min(left.Y, right.Y), width, Math.Max(left.Height, right.Height));
+        }
+
+        return boxes;
+    }
+
     /// <summary>The line on screen whose middle is nearest the box's, if close enough; otherwise a new line.</summary>
     private static int JoinRow(List<(int Top, int Bottom)> rows, PixelRect box, double lineHeight)
     {
@@ -119,11 +162,11 @@ internal static class ScreenTextLayout
     /// <summary>
     /// Picks the characters drawn inside the area dragged over, read left to right as rows on screen: on one row, those
     /// between the two points; across rows, from the upper point to the row's end, whole rows, then up to the lower
-    /// point. Rows come from where the characters are drawn, not from the app. The text keeps the app's own order (so
-    /// right-to-left text reads right, see <see cref="ScreenTextOrder"/>) and its own spaces and line breaks. With <paramref name="everything"/>, every
-    /// character drawn is taken (the app's own selection, broken into the lines on screen). With <paramref name="inReadingOrder"/>,
-    /// the app's order is taken as the reading order (it gives its text that way), and where letters are drawn only
-    /// decides what's selected.
+    /// point. Rows come from where the characters are drawn, not from the app. The text is read in the app's order (so
+    /// each word reads right, see <see cref="ScreenTextOrder"/>), then each line is put as it stands on screen, words
+    /// left to right (<see cref="ScreenOrder"/>). With <paramref name="everything"/>, every character drawn is taken (the
+    /// app's own selection, broken into the lines on screen). With <paramref name="inReadingOrder"/>, the app's order is
+    /// taken as the reading order (it gives its text that way), and where letters are drawn only decides what's selected.
     /// </summary>
     public static (ScreenTextSelection? Selection, int First, int Last) Select(IReadOnlyList<string> texts, IReadOnlyList<PixelRect?> characterBoxes, PixelPoint a, PixelPoint b, bool wholeRow, bool everything,
         Func<PixelRect?[], int[], int, int, IReadOnlyDictionary<int, bool>>? directionsOf = null, bool inReadingOrder = false)
@@ -270,7 +313,8 @@ internal static class ScreenTextLayout
             rowBoxes.Add(boxes[i]!.Value);
         }
 
-        var result = text.ToString().Trim();
+        var lines = text.ToString().Trim().ReplaceLineEndings(LINE_BREAK.ToString()).Split(LINE_BREAK);
+        var result = string.Join(LINE_BREAK, lines.Select(ScreenOrder.OfLine));
         return (result.Length == 0 ? null : new ScreenTextSelection(result, [.. boxesByRow.Values.SelectMany(MergeRuns)]), first, lastSelected);
     }
 
@@ -330,6 +374,17 @@ internal static class ScreenTextLayout
                     left = Math.Min(left, pieces[p].Left);
                     rightEdge = Math.Max(rightEdge, pieces[p].Right);
                 }
+            }
+        }
+
+        // A line between with nothing beside it (an English line between right-aligned Arabic ones) is part of what's
+        // dragged over, wherever it sits across: only text beside the column, on a line it shares, is left out.
+        foreach (var row in Enumerable.Range(0, pieces.Count).GroupBy(p => pieces[p].Row))
+        {
+            var rowTop = rows[row.Key].Top;
+            if (row.Count() == 1 && rowTop > top && rowTop < bottom)
+            {
+                inPiece[row.First()] = true;
             }
         }
 

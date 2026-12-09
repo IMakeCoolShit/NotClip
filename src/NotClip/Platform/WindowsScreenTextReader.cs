@@ -446,13 +446,44 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
             }
 
             above.AddRange(below);
-            return above;
+            return WithoutOverlaps(above);
         }
         catch (Exception ex) when (ex is COMException or NotImplementedException or InvalidOperationException)
         {
             Trace.TraceWarning($"Finding the lines around the pointer failed: {ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Lines that share no text: Chrome's lines can overlap (a line holding bold text, found once from each side), and
+    /// a letter in two of them would be copied twice. A line starting inside the one before it starts where that ends.
+    /// </summary>
+    private static List<TextLine> WithoutOverlaps(List<TextLine> lines)
+    {
+        var result = new List<TextLine>(lines.Count);
+        foreach (var line in lines)
+        {
+            if (result.Count == 0 || line.Range.CompareEndpoints(ENDPOINT_START, result[^1].Range, ENDPOINT_END) >= 0)
+            {
+                result.Add(line);
+                continue;
+            }
+
+            if (line.Range.CompareEndpoints(ENDPOINT_END, result[^1].Range, ENDPOINT_END) <= 0)
+            {
+                continue; // All of it is in the line before.
+            }
+
+            var rest = line.Range.Clone();
+            rest.MoveEndpointByRange(ENDPOINT_START, result[^1].Range, ENDPOINT_END);
+            if (Where(rest) is { } area)
+            {
+                result.Add(new TextLine(rest, area));
+            }
+        }
+
+        return result;
     }
 
     /// <summary>Lines one after another from <paramref name="from"/> (up: -1, down: 1) while they're within what's shown.</summary>
@@ -473,6 +504,17 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
             if (line.CompareEndpoints(ENDPOINT_START, previous, ENDPOINT_START) == 0)
             {
                 break; // It didn't really move: the start or end of the text.
+            }
+
+            // Chrome, moving a line at a time, can land past the start of the next line when that line holds a link or
+            // bold text, so its first words belong to no line: the text between the two lines joins the new one.
+            if (step > 0 && line.CompareEndpoints(ENDPOINT_START, previous, ENDPOINT_END) > 0 && IsShortGap(previous, line))
+            {
+                line.MoveEndpointByRange(ENDPOINT_START, previous, ENDPOINT_END);
+            }
+            else if (step < 0 && line.CompareEndpoints(ENDPOINT_END, previous, ENDPOINT_START) < 0 && IsShortGap(line, previous))
+            {
+                line.MoveEndpointByRange(ENDPOINT_END, previous, ENDPOINT_START);
             }
 
             var area = Where(line);
@@ -663,6 +705,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         var characters = new List<CharBox>();
         foreach (var range in ranges)
         {
+            var first = characters.Count;
             var character = range.Clone();
             character.MoveEndpointByRange(ENDPOINT_END, character, ENDPOINT_START);
             while (characters.Count < MAX_VISIBLE_CHARACTERS
@@ -681,9 +724,78 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
 
                 character.MoveEndpointByRange(ENDPOINT_START, character, ENDPOINT_END);
             }
+
+            InTextOrder(characters, first, range.GetText(MAX_TEXT_LENGTH));
+            PlaceUnboxedLetters(characters, first);
         }
 
         return characters;
+    }
+
+    /// <summary>
+    /// Chrome, stepping a letter at a time through an element of a right-to-left line, can give its letters out of order
+    /// ("@Sara" as "Sara@"): when the letters read are the stretch's own text rearranged, they're put back in its order.
+    /// </summary>
+    private static void InTextOrder(List<CharBox> characters, int first, string whole)
+    {
+        var read = characters.GetRange(first, characters.Count - first);
+        var text = whole.Replace(EMBEDDED_OBJECT.ToString(), string.Empty, StringComparison.Ordinal);
+        if (string.Concat(read.Select(character => character.Text)) is var got && (got == text || got.Length != text.Length))
+        {
+            return;
+        }
+
+        var ordered = new List<CharBox>(read.Count);
+        var used = new bool[read.Count];
+        var at = 0;
+        while (at < text.Length)
+        {
+            var next = Enumerable.Range(0, read.Count).FirstOrDefault(i => !used[i] && read[i].Text.Length > 0
+                && string.CompareOrdinal(text, at, read[i].Text, 0, read[i].Text.Length) == 0, -1);
+            if (next < 0)
+            {
+                return; // Not the same letters: left as read.
+            }
+
+            used[next] = true;
+            ordered.Add(read[next]);
+            at += read[next].Text.Length;
+        }
+
+        characters.RemoveRange(first, read.Count);
+        characters.AddRange(ordered);
+    }
+
+    /// <summary>
+    /// Chrome gives the first letter of a link or of bold text no box ("Visit the docs" lost its "t"): such a letter is
+    /// put in the gap between the letters either side of it.
+    /// </summary>
+    private static void PlaceUnboxedLetters(List<CharBox> characters, int first)
+    {
+        for (var i = first; i < characters.Count; i++)
+        {
+            if (characters[i].Box is not null || string.IsNullOrWhiteSpace(characters[i].Text))
+            {
+                continue;
+            }
+
+            var end = i;
+            while (end + 1 < characters.Count && characters[end + 1].Box is null && !string.IsNullOrWhiteSpace(characters[end + 1].Text))
+            {
+                end++;
+            }
+
+            var before = i > first ? characters[i - 1].Box : null;
+            var after = end + 1 < characters.Count ? characters[end + 1].Box : null;
+            var letters = string.Concat(characters.Skip(i).Take(end - i + 1).Select(character => character.Text));
+            var gap = ScreenTextLayout.GapBoxes(before, after, end - i + 1, RtlText.CountsAsRtl(letters));
+            for (var k = i; k <= end; k++)
+            {
+                characters[k] = characters[k] with { Box = gap[k - i] };
+            }
+
+            i = end;
+        }
     }
 
     private static (ScreenTextSelection? Selection, int First, int Last) Select(List<CharBox> characters, PixelPoint a, PixelPoint b, bool wholeRow, bool everything) =>

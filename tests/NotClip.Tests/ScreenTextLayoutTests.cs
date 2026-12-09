@@ -51,7 +51,7 @@ public sealed class ScreenTextLayoutTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public void Select_AppInReadingOrder_WholeLineKeepsItsOrder(int which)
+    public void Select_WholeLine_WordsLeftToRightAsOnScreen(int which)
     {
         var line = which == 0 ? _mirroredLine : _scrambledLine;
         var (texts, boxes) = Line(line, 300);
@@ -59,11 +59,11 @@ public sealed class ScreenTextLayoutTests
         var selection = ScreenTextLayout.Select(texts, ScreenTextLayout.Unmirror(texts, boxes), new PixelPoint(400, 310), new PixelPoint(900, 310),
             wholeRow: false, everything: false, inReadingOrder: true).Selection;
 
-        Assert.Equal(string.Concat(line.Select(character => character.Text)), selection?.Text);
+        Assert.Equal(which == 0 ? "Zoom عبر الخميس يوم Design Review موعد" : "חמישי ביום David עם פגישה", selection?.Text);
     }
 
     [Fact]
-    public void Select_SeveralLinesInReadingOrder_EachIsALine()
+    public void Select_SeveralLines_EachALineOfWordsLeftToRight()
     {
         var (firstTexts, firstBoxes) = Line(_mirroredLine, 300);
         var (secondTexts, secondBoxes) = Line(_scrambledLine, 340);
@@ -71,7 +71,32 @@ public sealed class ScreenTextLayoutTests
         var selection = ScreenTextLayout.Select([.. firstTexts, .. secondTexts], [.. firstBoxes, .. secondBoxes], new PixelPoint(400, 310), new PixelPoint(900, 350),
             wholeRow: false, everything: false, inReadingOrder: true).Selection;
 
-        Assert.Equal("موعد Design Review يوم الخميس عبر Zoom\nפגישה עם David ביום חמישי", selection?.Text);
+        Assert.Equal("Zoom عبر الخميس يوم Design Review موعد\nחמישי ביום David עם פגישה", selection?.Text);
+    }
+
+    [Fact]
+    public void GapBoxes_LetterSkippedBetweenTwo_FillsTheGap()
+    {
+        var boxes = ScreenTextLayout.GapBoxes(new PixelRect(115, 736, 7, 41), new PixelRect(133, 736, 19, 41), 1);
+
+        Assert.Equal(new PixelRect(122, 736, 11, 41), boxes[0]);
+    }
+
+    [Fact]
+    public void GapBoxes_RightToLeft_FillsLeftwards()
+    {
+        var boxes = ScreenTextLayout.GapBoxes(new PixelRect(200, 10, 10, 20), new PixelRect(170, 10, 10, 20), 2);
+
+        Assert.Equal(new PixelRect(190, 10, 10, 20), boxes[0]);
+        Assert.Equal(new PixelRect(180, 10, 10, 20), boxes[1]);
+    }
+
+    [Fact]
+    public void GapBoxes_NothingBefore_JustBeforeTheNextLetter()
+    {
+        var boxes = ScreenTextLayout.GapBoxes(null, new PixelRect(133, 736, 19, 41), 1);
+
+        Assert.Equal(new PixelRect(114, 736, 19, 41), boxes[0]);
     }
 
     private static (List<string> Texts, List<PixelRect?> Boxes) Line((string Text, int X, int Width)[] line, int top) =>
