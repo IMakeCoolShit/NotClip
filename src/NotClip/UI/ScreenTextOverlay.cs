@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using NotClip.Core;
@@ -28,11 +27,14 @@ internal sealed class ScreenTextOverlay : IDisposable
     private const int MIN_AREA_HEIGHT_PX = 24;
     private const string HINT = "Drag across text to copy it, or click a line";
     private const string NO_TEXT_HINT = "⚠ Text not made available by app";
-    private const string COPIED_HINT = "✓ Copied";
-    private static readonly TimeSpan _copiedDisplay = TimeSpan.FromMilliseconds(900);
+    private static readonly TimeSpan _copiedDisplay = TimeSpan.FromMilliseconds(500);
     private static readonly IBrush _highlightBrush = new SolidColorBrush(Color.Parse("#5539C27A")); // Green while dragging, as copied but lighter.
     private static readonly IBrush _copiedBrush = new SolidColorBrush(Color.Parse("#7739C27A"));
     private static readonly IBrush _warningBrush = new SolidColorBrush(Color.Parse("#E3B341"));
+    private static readonly IBrush _copiedIconBrush = new SolidColorBrush(Color.Parse("#39C27A"));
+
+    // The clipboard drawn in NotClip's own windows (Theme.axaml's IconClipboard).
+    private static readonly Geometry _clipboardGeometry = Geometry.Parse("F1 M6 4h2V3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6 6v14h12V6h-2v1a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V6H6z");
 
     private readonly IScreenTextTrigger _trigger;
     private readonly IScreenTextReader _reader;
@@ -261,12 +263,14 @@ internal sealed class ScreenTextOverlay : IDisposable
 
         _pressed = false;
         var gesture = _gesture;
+        Trace.TraceInformation($"{DateTime.Now:HH:mm:ss.fff} Released at {e.Point}: app selected {e.AppSelected}, dragged {_dragging}.");
         if (e.AppSelected)
         {
             // The app selected the text itself: its copy, put right and broken into the lines on screen.
             var lines = await _reader.AppSelectionAsync(e.Point);
             var ours = lines is null ? string.Empty : RtlText.FixCopied(lines.Text) ?? lines.Text;
             var fromApp = await _controller.CopyScreenTextAsync(ours, _reader.CopyInAppAsync);
+            Trace.TraceInformation($"{DateTime.Now:HH:mm:ss.fff} App's selection: read {lines?.Text.Length ?? -1} chars, copied {fromApp?.Length ?? -1}.");
             if (gesture == _gesture)
             {
                 if (fromApp is not null)
@@ -275,7 +279,7 @@ internal sealed class ScreenTextOverlay : IDisposable
                     ShowHighlight(lines?.Boxes is { Count: > 0 } boxes ? boxes : [DraggedArea(_pressedAt, e.Point)], _copiedBrush);
                 }
 
-                ShowHint(fromApp is not null ? COPIED_HINT : "Nothing selected to copy", e.Point, quote: fromApp);
+                ShowCopied(fromApp is not null, "Nothing selected to copy", e.Point);
                 _fade.Stop();
                 _fade.Start();
             }
@@ -283,7 +287,9 @@ internal sealed class ScreenTextOverlay : IDisposable
             return;
         }
 
-        var selection = !await _begin ? null : _dragging ? await _reader.SelectAsync(e.Point) : await _reader.LineAsync();
+        var began = await _begin;
+        var selection = !began ? null : _dragging ? await _reader.SelectAsync(e.Point) : await _reader.LineAsync();
+        Trace.TraceInformation($"{DateTime.Now:HH:mm:ss.fff} Read: began {began}, selected {selection?.Text.Length ?? -1} chars.");
         if (gesture != _gesture)
         {
             return; // A newer click took over.
@@ -300,7 +306,7 @@ internal sealed class ScreenTextOverlay : IDisposable
             var copied = await _controller.CopyScreenTextAsync(text, _reader.CopyInAppAsync);
             await _reader.ClearAppSelectionAsync();
             ShowHighlight(selection.Boxes, _copiedBrush);
-            ShowHint(copied is not null ? COPIED_HINT : "Couldn't copy: try again", e.Point, quote: copied);
+            ShowCopied(copied is not null, "Couldn't copy: try again", e.Point);
         }
 
         _fade.Stop();
@@ -330,9 +336,22 @@ internal sealed class ScreenTextOverlay : IDisposable
         }
     }
 
-    private void ShowHint(string message, PixelPoint near, bool warning = false, string? quote = null)
+    /// <summary>A green clipboard by the pointer for a moment once it's copied (no words to read); otherwise why not.</summary>
+    private void ShowCopied(bool copied, string failure, PixelPoint near)
     {
-        _hint.ShowHint(message, new PixelPoint(near.X + HINT_OFFSET_PX, near.Y + HINT_OFFSET_PX), warning, quote);
+        if (copied)
+        {
+            _hint.ShowCopied(new PixelPoint(near.X + HINT_OFFSET_PX, near.Y + HINT_OFFSET_PX));
+        }
+        else
+        {
+            ShowHint(failure, near);
+        }
+    }
+
+    private void ShowHint(string message, PixelPoint near, bool warning = false)
+    {
+        _hint.ShowHint(message, new PixelPoint(near.X + HINT_OFFSET_PX, near.Y + HINT_OFFSET_PX), warning);
     }
 
     private void ShowHighlight(IReadOnlyList<PixelRect> boxes, IBrush brush)
@@ -434,27 +453,27 @@ internal sealed class ScreenTextOverlay : IDisposable
             Place(bounds.Position, bounds.Width / scale, bounds.Height / scale);
         }
 
-        /// <summary>The hint, with <paramref name="quote"/> (what was copied) after it, laid out in its own direction.</summary>
-        public void ShowHint(string message, PixelPoint at, bool warning, string? quote = null)
+        /// <summary>A green clipboard: what's dragged over was copied.</summary>
+        public void ShowCopied(PixelPoint at)
         {
-            Control content = new TextBlock { Text = message, Foreground = Brushes.White, FontSize = 12.5, MaxWidth = 420, TextTrimming = TextTrimming.CharacterEllipsis };
-            if (quote is not null)
+            var icon = new Border
             {
-                var preview = ClipboardHistory.Preview(quote);
-                content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 4,
-                    Children =
-                    {
-                        content,
-                        new TextBlock { Text = "“", Foreground = Brushes.White, FontSize = 12.5 },
-                        new TextBlock { Text = preview, FlowDirection = TextDirection.Of(preview), Foreground = Brushes.White, FontSize = 12.5, MaxWidth = 360, TextTrimming = TextTrimming.CharacterEllipsis },
-                        new TextBlock { Text = "”", Foreground = Brushes.White, FontSize = 12.5 },
-                    },
-                };
-            }
+                Background = new SolidColorBrush(Color.Parse("#F21C1F29")),
+                BorderBrush = _copiedIconBrush,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(6),
+                Child = new Avalonia.Controls.Shapes.Path { Data = _clipboardGeometry, Fill = _copiedIconBrush, Width = 18, Height = 18, Stretch = Stretch.Uniform },
+            };
+            _canvas.Children.Clear();
+            _canvas.Children.Add(icon);
+            icon.Measure(Size.Infinity);
+            Place(at, icon.DesiredSize.Width, icon.DesiredSize.Height);
+        }
 
+        public void ShowHint(string message, PixelPoint at, bool warning)
+        {
+            var content = new TextBlock { Text = message, Foreground = Brushes.White, FontSize = 12.5, MaxWidth = 420, TextTrimming = TextTrimming.CharacterEllipsis };
             var pill = new Border
             {
                 Background = new SolidColorBrush(Color.Parse("#F21C1F29")),
@@ -464,9 +483,11 @@ internal sealed class ScreenTextOverlay : IDisposable
                 Padding = new Thickness(10, 6),
                 Child = content,
             };
-            pill.Measure(Size.Infinity);
+            // Measured once in the window, in the font it's drawn in: measured on its own it came out too narrow for an
+            // Arabic quote, and was cut off.
             _canvas.Children.Clear();
             _canvas.Children.Add(pill);
+            pill.Measure(Size.Infinity);
             Place(at, pill.DesiredSize.Width, pill.DesiredSize.Height);
         }
 

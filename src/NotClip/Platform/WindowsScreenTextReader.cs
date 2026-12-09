@@ -25,6 +25,8 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
     private const int ENDPOINT_END = 1;
     private const int MAX_ANCESTORS = 64;
     private const int MAX_VISIBLE_CHARACTERS = 8000;
+    private const int MAX_JOINED_GAP_CHARACTERS = 300;
+    private const int MAX_LINES = 5000;
     private const int MAX_TEXT_LENGTH = 100_000;
     private const int RECT_VALUES = 4;
     private const int MERGE_GAP_PX = 3;
@@ -50,6 +52,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
     private int _preloading;
     private IUIAutomationElement? _owner;
     private List<CharBox> _characters = [];
+    private List<TextLine> _lines = [];
     private DateTime _readAt;
     private PixelPoint _start;
     private ScreenTextSelection? _element;
@@ -233,6 +236,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         {
             _owner = null;
             _characters = [];
+            _lines = [];
             return false;
         }
 
@@ -241,6 +245,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         {
             _owner = null;
             _characters = [];
+            _lines = [];
             return false;
         }
 
@@ -269,18 +274,21 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
             if (!fresh || _owner is null || !_automation.CompareElements(_owner, owner))
             {
                 _owner = owner;
-                _characters = ReadVisible(pattern);
+                _lines = VisibleLines(pattern);
                 _readAt = DateTime.UtcNow;
             }
 
-            if (_characters.Count > 0)
+            if (_lines.Count > 0)
             {
+                // The rows around the point now; others when a drag reaches them.
+                _characters = CharactersBetween(point.Y, point.Y);
                 return true;
             }
         }
 
         _owner = null;
         _characters = [];
+        _lines = [];
 
         // No text shared (a PDF viewer drawing its own pages, an app that keeps its text to itself): a drag is the app's
         // to select and copy. A click takes the element's own name as its text (a label, a button, a file name).
@@ -309,39 +317,52 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         }
     }
 
-    /// <summary>Every character on screen, in the app's order, with its box.</summary>
-    private static List<CharBox> ReadVisible(IUIAutomationTextPattern pattern)
+    /// <summary>The lines on screen, in the app's order, with where each is drawn; their characters are read when needed.</summary>
+    private static List<TextLine> VisibleLines(IUIAutomationTextPattern pattern)
     {
         var ranges = new List<IUIAutomationTextRange>();
         if (pattern.GetVisibleRanges() is { } visible)
         {
-            // Everything from the first visible stretch to the last, widened to whole lines: browsers leave pieces of a
-            // line out of the stretches they list (a line split by a highlighted word gave only its last piece), and
-            // give them out of order. What isn't on screen has no box and is left out when read.
-            IUIAutomationTextRange? all = null;
+            // Each visible stretch widened to whole lines, in the text's order: apps leave pieces of a line out of the
+            // stretches they list (a browser gave only the last piece of a line split by a highlighted word) and give
+            // them out of order.
+            var widened = new List<IUIAutomationTextRange>();
             for (var i = 0; i < visible.Length; i++)
             {
-                var range = WholeLines(visible.GetElement(i));
-                if (all is null)
+                widened.Add(WholeLines(visible.GetElement(i)));
+            }
+
+            widened.Sort((x, y) => x.CompareEndpoints(ENDPOINT_START, y, ENDPOINT_START));
+
+            // Stretches close together in the text are joined, so a piece left out between them is read too. Far apart
+            // they stay apart: a page's menu stuck to the top of the window is visible with the part scrolled to, and all
+            // the page between them is not (joined, it was read instead of what's on screen, and took seconds).
+            IUIAutomationTextRange? current = null;
+            foreach (var range in widened)
+            {
+                if (current is null)
                 {
-                    all = range;
+                    current = range;
                     continue;
                 }
 
-                if (range.CompareEndpoints(ENDPOINT_START, all, ENDPOINT_START) < 0)
+                if (range.CompareEndpoints(ENDPOINT_START, current, ENDPOINT_END) <= 0 || IsShortGap(current, range))
                 {
-                    all.MoveEndpointByRange(ENDPOINT_START, range, ENDPOINT_START);
+                    if (range.CompareEndpoints(ENDPOINT_END, current, ENDPOINT_END) > 0)
+                    {
+                        current.MoveEndpointByRange(ENDPOINT_END, range, ENDPOINT_END);
+                    }
+
+                    continue;
                 }
 
-                if (range.CompareEndpoints(ENDPOINT_END, all, ENDPOINT_END) > 0)
-                {
-                    all.MoveEndpointByRange(ENDPOINT_END, range, ENDPOINT_END);
-                }
+                ranges.Add(current);
+                current = range;
             }
 
-            if (all is not null)
+            if (current is not null)
             {
-                ranges.Add(all);
+                ranges.Add(current);
             }
         }
 
@@ -350,7 +371,102 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
             ranges.Add(pattern.DocumentRange);
         }
 
-        return ReadRanges(ranges);
+        var lines = new List<TextLine>();
+        foreach (var range in ranges)
+        {
+            SplitLines(range, lines);
+        }
+
+        return lines;
+    }
+
+    /// <summary>
+    /// A stretch of text cut into the lines drawn on screen. Asking where a line is takes as long as asking where one
+    /// letter is: a whole screen of lines is found in a few milliseconds, where reading every letter on a big screen took
+    /// over a second. Lines not drawn (scrolled away, hidden) are left out. An app that can't cut its text into lines
+    /// gives the stretch as one line, whose letters are all read.
+    /// </summary>
+    private static void SplitLines(IUIAutomationTextRange range, List<TextLine> lines)
+    {
+        try
+        {
+            var line = range.Clone();
+            line.MoveEndpointByRange(ENDPOINT_END, line, ENDPOINT_START);
+            for (var count = 0; count < MAX_LINES && line.MoveEndpointByUnit(ENDPOINT_END, UNIT_LINE, 1) != 0; count++)
+            {
+                var last = line.CompareEndpoints(ENDPOINT_END, range, ENDPOINT_END) >= 0;
+                if (last)
+                {
+                    line.MoveEndpointByRange(ENDPOINT_END, range, ENDPOINT_END);
+                }
+
+                if (ToRects(line.GetBoundingRectangles()) is { Count: > 0 } rects)
+                {
+                    lines.Add(new TextLine(line.Clone(), rects.Aggregate((all, rect) => all.Union(rect))));
+                }
+
+                if (last)
+                {
+                    return;
+                }
+
+                line.MoveEndpointByRange(ENDPOINT_START, line, ENDPOINT_END);
+            }
+
+            if (lines.Count > 0)
+            {
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is COMException or NotImplementedException or InvalidOperationException)
+        {
+            Trace.TraceWarning($"Finding the lines on screen failed: {ex.Message}");
+        }
+
+        lines.Add(new TextLine(range, null));
+    }
+
+    /// <summary>
+    /// The characters of every line drawn between two heights (a line's height around them, so the nearest line to a
+    /// point in a gap is in), in the app's order; the nearest lines if none is. Each line is read once per snapshot.
+    /// </summary>
+    private List<CharBox> CharactersBetween(int top, int bottom)
+    {
+        var heights = _lines.Where(line => line.Area is not null).Select(line => line.Area!.Value.Height).Order().ToList();
+        var margin = heights.Count > 0 ? heights[heights.Count / 2] : 0;
+        var wanted = _lines.Where(line => line.Area is not { } area || (area.Bottom >= top - margin && area.Y <= bottom + margin)).ToList();
+        if (!wanted.Any(line => line.Area is not null))
+        {
+            var distance = (TextLine line) => line.Area is { } area ? Math.Max(0, Math.Max(area.Y - bottom, top - area.Bottom)) : int.MaxValue;
+            if (_lines.Where(line => line.Area is not null).MinBy(distance) is { } nearest)
+            {
+                var gap = distance(nearest);
+                wanted = _lines.Where(line => line.Area is null || distance(line) <= gap + margin).ToList();
+            }
+        }
+
+        var characters = new List<CharBox>();
+        foreach (var line in _lines)
+        {
+            if (!wanted.Contains(line) || characters.Count >= MAX_VISIBLE_CHARACTERS)
+            {
+                continue;
+            }
+
+            line.Characters ??= ReadRanges([line.Range]);
+            characters.AddRange(line.Characters);
+        }
+
+        return characters;
+    }
+
+    /// <summary>True if little text lies between the end of one stretch and the start of a later one.</summary>
+    private static bool IsShortGap(IUIAutomationTextRange before, IUIAutomationTextRange after)
+    {
+        var gap = before.Clone();
+        gap.MoveEndpointByRange(ENDPOINT_START, before, ENDPOINT_END);
+        gap.MoveEndpointByRange(ENDPOINT_END, after, ENDPOINT_START);
+        return (gap.GetText(MAX_JOINED_GAP_CHARACTERS + 1)?.Length ?? 0) <= MAX_JOINED_GAP_CHARACTERS;
     }
 
     /// <summary>
@@ -419,9 +535,15 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
     private ScreenTextSelection? Pick(PixelPoint from, PixelPoint to, bool wholeRow)
     {
         _lastSpan = null;
-        if (_characters.Count == 0)
+        if (_lines.Count == 0)
         {
             return _element;
+        }
+
+        _characters = CharactersBetween(Math.Min(from.Y, to.Y), Math.Max(from.Y, to.Y));
+        if (_characters.Count == 0)
+        {
+            return null;
         }
 
         var (selection, firstSelected, lastSelected) = Select(_characters, from, to, wholeRow, everything: false);
@@ -848,7 +970,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         catch (Exception ex)
         {
             // The app went away, doesn't answer, or doesn't really support what it advertised.
-            Trace.TraceWarning($"Reading screen text failed: {ex.Message}");
+            Trace.TraceWarning($"{DateTime.Now:HH:mm:ss.fff} Reading screen text failed: {ex}");
             return failed;
         }
         finally
@@ -858,6 +980,16 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
     }
 
     private sealed record CharBox(string Text, PixelRect? Box, IUIAutomationTextRange Range);
+
+    /// <summary>A line of the app's text and where it's drawn (null: the app can't say, so it's always read); its characters once read.</summary>
+    private sealed class TextLine(IUIAutomationTextRange range, PixelRect? area)
+    {
+        public IUIAutomationTextRange Range { get; } = range;
+
+        public PixelRect? Area { get; } = area;
+
+        public List<CharBox>? Characters { get; set; }
+    }
 
     private static Input KeyInput(ushort virtualKey, bool keyUp) => new()
     {

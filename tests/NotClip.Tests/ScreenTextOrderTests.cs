@@ -131,6 +131,23 @@ public sealed class ScreenTextOrderTests
     }
 
     [Fact]
+    public void ReadingOrder_PieceWithNothingDrawn_StaysWithItsNeighbour()
+    {
+        // Chrome: a direction mark with no box after a space of its own, between pieces of a right-to-left line.
+        var texts = new List<string> { "D", "e", " ", "‏", "م", "و" };
+        var boxes = new List<PixelRect?>
+        {
+            new PixelRect(70, TOP, 10, HEIGHT), new PixelRect(80, TOP, 10, HEIGHT), new PixelRect(0, TOP, 10, HEIGHT), null,
+            new PixelRect(120, TOP, 10, HEIGHT), new PixelRect(110, TOP, 10, HEIGHT),
+        };
+        var rows = Enumerable.Repeat(0, texts.Count).ToList();
+
+        var order = ScreenTextOrder.ReadingOrder(texts, boxes, rows, 0, texts.Count - 1, HEIGHT, Enumerable.Range(0, texts.Count).ToDictionary(i => i, _ => true));
+
+        Assert.StartsWith("موDe‏", string.Concat(order.Select(i => texts[i])), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ReadingOrder_EnglishLine_Unchanged()
     {
         var line = new[] { ("H", 0, 10), ("i", 10, 5), (" ", 15, 5), ("y", 20, 10), ("o", 30, 10), ("u", 40, 10) };

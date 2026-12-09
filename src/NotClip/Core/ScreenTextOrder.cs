@@ -113,10 +113,26 @@ internal static class ScreenTextOrder
                 spaces.Add(piece[--end]);
             }
 
-            if (end > start)
+            if (end <= start)
             {
-                cores.Add(piece.GetRange(start, end - start));
+                continue;
             }
+
+            var core = piece.GetRange(start, end - start);
+            if (Middle(boxes, core) is null && cores.Count > 0)
+            {
+                // Nothing in it drawn (a direction mark on its own): it stays with the piece before it.
+                cores[^1].AddRange(core);
+                continue;
+            }
+
+            cores.Add(core);
+        }
+
+        if (cores.Count > 1 && Middle(boxes, cores[0]) is null)
+        {
+            cores[1].InsertRange(0, cores[0]);
+            cores.RemoveAt(0);
         }
 
         cores.Sort((a, b) => Middle(boxes, b)!.Value.CompareTo(Middle(boxes, a)!.Value));

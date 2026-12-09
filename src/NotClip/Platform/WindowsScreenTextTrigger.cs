@@ -389,7 +389,7 @@ internal sealed class WindowsScreenTextTrigger(Func<bool> isEnabled, Func<bool> 
         }
 
         _active = true;
-        Trace.TraceInformation("Hold-Ctrl: on.");
+        Trace.TraceInformation($"{DateTime.Now:HH:mm:ss.fff} Hold-Ctrl: on.");
         _letAppSelect = !_leftToRight();
         var point = GetCursorPos(out var cursor) ? new PixelPoint(cursor.X, cursor.Y) : default;
         Raise(() => Activated?.Invoke(this, new ScreenPointEventArgs(point)));
