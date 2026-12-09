@@ -167,11 +167,11 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
 .ar-card.good { border-color: rgba(52,211,153,.45); box-shadow: 0 0 0 1px rgba(52,211,153,.15), 0 20px 50px rgba(16,185,129,.08); }
 .ar-tag { font-weight: 700; font-size: 14px; margin-bottom: 16px; }
 .bad .ar-tag { color: #f87171; } .good .ar-tag { color: #34d399; }
-.ar-stage { position: relative; padding-top: 22px; }
+.ar-stage { position: relative; padding-top: 50px; }
 .ar-line, .ar-text, .ar-tryline { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", "Noto Sans", sans-serif; font-size: 21px; line-height: 1.9; color: #f3f4f6; background: #fff1; border-radius: 10px; padding: 8px 14px; position: relative; white-space: nowrap; overflow: hidden; }
 .ar-line mark { background: rgba(61,139,255,.45); color: inherit; border-radius: 2px; }
 .ar-box { position: absolute; top: 6px; bottom: 6px; background: rgba(61,139,255,.40); border-radius: 4px; pointer-events: none; }
-.ar-drag { position: absolute; top: 0; height: 16px; border-top: 2px dashed #9ca3af; }
+.ar-drag { position: absolute; top: 30px; height: 16px; border-top: 2px dashed #9ca3af; }
 .ar-drag::before, .ar-drag::after { content: ""; position: absolute; top: -7px; width: 2px; height: 22px; background: #e5e7eb; }
 .ar-drag::before { left: -1px; } .ar-drag::after { right: -1px; }
 .ar-drag span { position: absolute; top: -26px; font-size: 11px; color: var(--muted); white-space: nowrap; }
@@ -195,6 +195,23 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
 .bm-pane .text li { margin: 8px 0; padding-left: 20px; position: relative; color: var(--muted); }
 .bm-pane .text li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 7px; height: 7px; border-radius: 2px; background: #a78bfa; }
 @media (max-width: 860px) { .qd, .ar-cols, .bm-pane, .bm-pane.on { grid-template-columns: 1fr; } }
+.ar-step { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; font-size: 14px; font-weight: 600; color: #d1d5db; }
+.ar-num { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: #2a3040; }
+.bad .ar-num { background: rgba(248,113,113,.25); color: #fca5a5; } .good .ar-num { background: rgba(52,211,153,.22); color: #6ee7b7; }
+.chat { background: #f5f6fa; border-radius: 14px; padding: 12px 14px 16px; }
+.chat-head { font-size: 12px; font-weight: 700; color: #6b7183; margin-bottom: 10px; }
+.bubble { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; font-size: 22px; line-height: 1.7; color: #111827; background: #fff; border: 1.5px solid #d5d8e2; border-radius: 10px; padding: 8px 14px; min-height: 54px; }
+.good .bubble { border-color: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
+.bad .bubble { border-color: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.15); }
+.wrong { text-decoration: underline wavy #ef4444; text-decoration-thickness: 2px; text-underline-offset: 6px; background: rgba(239,68,68,.12); border-radius: 4px; }
+.verdict { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
+.verdict li { position: relative; padding-left: 28px; font-size: 15px; font-weight: 600; }
+.verdict li::before { position: absolute; left: 0; top: -1px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; }
+.verdict .x { color: #fca5a5; } .verdict .x::before { content: "\2715"; background: rgba(248,113,113,.25); }
+.verdict .ok { color: #6ee7b7; } .verdict .ok::before { content: "\2713"; background: rgba(52,211,153,.22); }
+.pdf { background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.pdf-head { background: #3b3f4a; color: #e5e7eb; font-size: 12px; padding: 6px 12px; }
+.pdf-text { font-family: "Times New Roman", "Noto Naskh Arabic", serif; font-size: 22px; color: #111; padding: 14px 18px; }
 </style>
 </head>
 <body>
@@ -301,39 +318,61 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
       <p>Most apps get right-to-left text wrong twice: when you select a line that mixes it with English, and when you copy it out of a PDF. NotClip fixes both.</p>
     </div>
 
-    <h3 class="ar-h">1. Selecting a mixed line</h3>
-    <p class="ar-p">Arabic runs right to left, English and numbers left to right. Apps select in the order the text is stored, not the order you see, so a drag across the middle of the line lights up pieces you never touched.</p>
+    <h3 class="ar-h">1. Copying part of a mixed line</h3>
+    <p class="ar-p">Arabic runs right to left, English left to right. Apps select in the order the text is stored, not the order you see it, so you paste words you never selected and lose ones you did.</p>
     <div class="ar-cols">
       <div class="ar-card bad">
-        <div class="ar-tag">&#10007; The usual selection</div>
+        <div class="ar-tag">&#10007; Normal copy and paste</div>
+        <div class="ar-step"><span class="ar-num">1</span>Drag over three words</div>
         <div class="ar-stage"><div class="ar-drag"></div><div class="ar-line" dir="rtl" data-mode="app">موعد Design Review يوم الخميس عبر Zoom</div></div>
-        <div class="ar-out"><span>You get</span><bdi class="ar-got"></bdi></div>
-        <p class="ar-note">You dragged over &ldquo;Design&rdquo;, but the app highlighted &ldquo;Review&rdquo; instead, and that's what you copy.</p>
+        <div class="ar-step"><span class="ar-num">2</span><span><kbd>Ctrl</kbd> <kbd>C</kbd>, then <kbd>Ctrl</kbd> <kbd>V</kbd> into a chat</span></div>
+        <div class="chat"><div class="chat-head">Message to Sam</div><div class="bubble" dir="auto"></div></div>
+        <ul class="verdict">
+          <li class="x">&ldquo;Review&rdquo; was pasted, but you never dragged over it</li>
+          <li class="x">&ldquo;Design&rdquo; is missing, though you did</li>
+        </ul>
       </div>
       <div class="ar-card good">
-        <div class="ar-tag">&#10003; With NotClip: hold <kbd>Ctrl</kbd> and drag</div>
+        <div class="ar-tag">&#10003; With NotClip (hold <kbd>Ctrl</kbd> and drag)</div>
+        <div class="ar-step"><span class="ar-num">1</span>Drag over the same three words</div>
         <div class="ar-stage"><div class="ar-drag"></div><div class="ar-line" dir="rtl" data-mode="notclip">موعد Design Review يوم الخميس عبر Zoom</div></div>
-        <div class="ar-out"><span>You get</span><bdi class="ar-got"></bdi></div>
-        <p class="ar-note">One clean highlight, left to right as the line looks, and exactly those words copied in reading order.</p>
+        <div class="ar-step"><span class="ar-num">2</span><span>It's copied when you let go; <kbd>Ctrl</kbd> <kbd>V</kbd> into a chat</span></div>
+        <div class="chat"><div class="chat-head">Message to Sam</div><div class="bubble" dir="auto"></div></div>
+        <ul class="verdict">
+          <li class="ok">Exactly the words you dragged over</li>
+          <li class="ok">In reading order, ready to send</li>
+        </ul>
       </div>
     </div>
-    <div class="ar-try"><span>Try it yourself: drag across the middle of this line.</span><div dir="rtl" class="ar-tryline">موعد Design Review يوم الخميس عبر Zoom</div></div>
+    <div class="ar-try"><span>Try it yourself: drag across the middle of this line and watch the highlight.</span><div dir="rtl" class="ar-tryline">موعد Design Review يوم الخميس عبر Zoom</div></div>
 
     <h3 class="ar-h">2. Copying from a PDF</h3>
-    <p class="ar-p">Many PDFs store Arabic as the shapes drawn on the page, laid out left to right. Copy it and you get the sentence backwards, in letters that won't join, search or spell-check. NotClip spots this the moment you copy and repairs it.</p>
+    <p class="ar-p">Many PDFs store Arabic as the shapes drawn on the page, laid out left to right. It looks perfect in the PDF, but copy it and the sentence comes out backwards, letter by letter.</p>
     <div class="ar-cols">
       <div class="ar-card bad">
-        <div class="ar-tag">&#10007; Copied from a PDF, pasted as usual</div>
-        <div class="ar-text" dir="rtl">ﻦﻴﻣﻮﻳ ﻝﻼﺧ ﻚﻴﻠﻋ ﺩﺮﻨﺳ ،ﺎﻨﻌﻣ ﻚﻠﺻﺍﻮﺘﻟ ﺍﺮﻜﺷ</div>
-        <p class="ar-note">Reads from the wrong end. Search for &ldquo;شكرا&rdquo; and it isn't found.</p>
+        <div class="ar-tag">&#10007; Normal copy and paste</div>
+        <div class="ar-step"><span class="ar-num">1</span>Copy a sentence from a PDF</div>
+        <div class="pdf"><div class="pdf-head">invoice.pdf</div><div class="pdf-text" dir="rtl">شكرا لتواصلك معنا، سنرد عليك خلال يومين</div></div>
+        <div class="ar-step"><span class="ar-num">2</span><span>Paste it into a chat</span></div>
+        <div class="chat"><div class="chat-head">Message to Sam</div><div class="bubble" dir="auto"><span class="wrong">ﻦﻴﻣﻮﻳ ﻝﻼﺧ ﻚﻴﻠﻋ ﺩﺮﻨﺳ ،ﺎﻨﻌﻣ ﻚﻠﺻﺍﻮﺘﻟ ﺍﺮﻜﺷ</span></div></div>
+        <ul class="verdict">
+          <li class="x">Reads from the wrong end: nonsense to anyone reading it</li>
+          <li class="x">Search for &ldquo;شكرا&rdquo; (thanks) and it isn't found</li>
+        </ul>
       </div>
       <div class="ar-card good">
-        <div class="ar-tag">&#10003; The same copy with NotClip running</div>
-        <div class="ar-text" dir="rtl">شكرا لتواصلك معنا، سنرد عليك خلال يومين</div>
-        <p class="ar-note">&ldquo;Thanks for contacting us, we'll reply within two days.&rdquo; In order, with real letters.</p>
+        <div class="ar-tag">&#10003; With NotClip running</div>
+        <div class="ar-step"><span class="ar-num">1</span>Copy the same sentence as usual</div>
+        <div class="pdf"><div class="pdf-head">invoice.pdf</div><div class="pdf-text" dir="rtl">شكرا لتواصلك معنا، سنرد عليك خلال يومين</div></div>
+        <div class="ar-step"><span class="ar-num">2</span><span>Paste it into a chat</span></div>
+        <div class="chat"><div class="chat-head">Message to Sam</div><div class="bubble" dir="auto">شكرا لتواصلك معنا، سنرد عليك خلال يومين</div></div>
+        <ul class="verdict">
+          <li class="ok">Repaired the moment you copy it, with nothing to press</li>
+          <li class="ok">&ldquo;Thanks for contacting us, we'll reply within two days.&rdquo;</li>
+        </ul>
       </div>
     </div>
-    <p class="ar-foot">Repairing copied text works on Windows and Linux. Copying text from the screen with <kbd>Ctrl</kbd> + drag is on Windows, and works in apps that don't let you select at all. Pasted Arabic stays right to left, even when a line starts with an English word or a number.</p>
+    <p class="ar-foot">Repairing text copied from PDFs works on Windows and Linux. Copying text from the screen with <kbd>Ctrl</kbd> + drag is on Windows, and works in apps that don't let you select at all. Pasted Arabic stays right to left, even when a line starts with an English word or a number.</p>
   </div>
 </section>
 
@@ -525,7 +564,10 @@ dotnet run --project src/NotClip -c Release</pre>
         var hl = document.createElement('div'); hl.className = 'ar-box'; hl.style.left = (x1 - box.left) + 'px'; hl.style.width = (x2 - x1) + 'px'; line.appendChild(hl);
         got = keep;
       }
-      line.closest('.ar-card').querySelector('.ar-got').textContent = got.replace(/\s+/g, ' ').trim();
+      got = got.replace(/\s+/g, ' ').trim();
+      var bubble = line.closest('.ar-card').querySelector('.bubble');
+      bubble.textContent = got;
+      if (line.dataset.mode === 'app') bubble.innerHTML = bubble.innerHTML.replace('Review', '<span class="wrong">Review</span>');
     });
   }
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(layout);
