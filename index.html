@@ -171,7 +171,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
 .ar-line, .ar-text, .ar-tryline { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", "Noto Sans", sans-serif; font-size: 21px; line-height: 1.9; color: #f3f4f6; background: #fff1; border-radius: 10px; padding: 8px 14px; position: relative; white-space: nowrap; overflow: hidden; }
 .ar-line mark { background: rgba(61,139,255,.45); color: inherit; border-radius: 2px; }
 .ar-box { position: absolute; top: 6px; bottom: 6px; background: rgba(61,139,255,.40); border-radius: 4px; pointer-events: none; }
-.ar-drag { position: absolute; top: 30px; height: 16px; border-top: 2px dashed #9ca3af; }
+.ar-drag { user-select: none; position: absolute; top: 30px; height: 16px; border-top: 2px dashed #9ca3af; }
 .ar-drag::before, .ar-drag::after { content: ""; position: absolute; top: -7px; width: 2px; height: 22px; background: #e5e7eb; }
 .ar-drag::before { left: -1px; } .ar-drag::after { right: -1px; }
 .ar-drag span { position: absolute; top: -26px; font-size: 11px; color: var(--muted); white-space: nowrap; }
@@ -330,6 +330,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
         <ul class="verdict">
           <li class="x">&ldquo;Review&rdquo; was pasted, but you never dragged over it</li>
           <li class="x">&ldquo;Design&rdquo; is missing, though you did</li>
+          <li class="x">The English word jumped to the other side</li>
         </ul>
       </div>
       <div class="ar-card good">
@@ -340,7 +341,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: cent
         <div class="chat"><div class="chat-head">Message to Sam</div><div class="bubble" dir="auto"></div></div>
         <ul class="verdict">
           <li class="ok">Exactly the words you dragged over</li>
-          <li class="ok">In reading order, ready to send</li>
+          <li class="ok">Laid out right to left, just as it looked on screen</li>
         </ul>
       </div>
     </div>
@@ -566,7 +567,8 @@ dotnet run --project src/NotClip -c Release</pre>
       }
       got = got.replace(/\s+/g, ' ').trim();
       var bubble = line.closest('.ar-card').querySelector('.bubble');
-      bubble.textContent = got;
+      // NotClip marks a mostly right-to-left line so it pastes laid out as it was on screen (RtlText.KeepDirection).
+      bubble.textContent = line.dataset.mode === 'app' ? got : '‏' + got;
       if (line.dataset.mode === 'app') bubble.innerHTML = bubble.innerHTML.replace('Review', '<span class="wrong">Review</span>');
     });
   }
