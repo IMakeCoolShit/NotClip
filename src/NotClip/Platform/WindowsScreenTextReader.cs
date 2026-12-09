@@ -424,6 +424,28 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         return selection;
     }
 
+    public Task ClearAppSelectionAsync() => RunAsync(() =>
+    {
+        if (_lastSpan is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            // An empty selection where the text starts: no highlight left in the app.
+            var empty = _lastSpan.Clone();
+            empty.MoveEndpointByRange(ENDPOINT_END, empty, ENDPOINT_START);
+            empty.Select();
+            return true;
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            Trace.TraceWarning($"Clearing the app's selection failed: {ex.Message}");
+            return false;
+        }
+    }, false);
+
     public Task<bool> CopyInAppAsync() => RunAsync(() =>
     {
         // Ctrl+C goes to the app in front: only when that's the app the text came from.
@@ -811,6 +833,7 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
                 WVk = virtualKey,
                 WScan = (ushort)MapVirtualKey(virtualKey, MAP_VK_TO_VSC),
                 DwFlags = keyUp ? KEY_EVENT_F_KEY_UP : 0,
+                DwExtraInfo = OwnInput.MARKER,
             },
         },
     };

@@ -427,6 +427,7 @@ internal sealed class WindowsPasteInterceptor : IPasteInterceptor
                 WVk = virtualKey,
                 WScan = (ushort)MapVirtualKey(virtualKey, MAP_VK_TO_VSC), // Remote desktops/VMs read scan codes.
                 DwFlags = keyUp ? KEY_EVENT_F_KEY_UP : 0,
+                DwExtraInfo = OwnInput.MARKER,
             },
         },
     };

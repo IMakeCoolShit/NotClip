@@ -53,6 +53,16 @@ internal static class ScreenTextCheck
 
             var start = tokens[found.First].Start;
             var end = tokens[found.Last].End;
+            var appLine = string.Join(' ', text[start..end].Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+            // The app's order only if it holds just what was on screen: a quote or bracket standing on its own at the
+            // line's edge isn't a word, and the app's run of words would leave it out.
+            if (!SameCharacters(appLine, lines[l]))
+            {
+                result.Append(lines[l]);
+                continue;
+            }
+
             if (previousEnd >= 0 && previousEnd <= start && IsParagraphBreak(text.AsSpan(previousEnd, start - previousEnd))
                 && l > 0 && lines[l - 1].Length > 0)
             {
@@ -60,12 +70,25 @@ internal static class ScreenTextCheck
             }
 
             // One screen line is one line in the copy, however the app joined or broke it.
-            result.AppendJoin(' ', text[start..end].Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            result.Append(appLine);
             from = found.Last + 1;
             previousEnd = end;
         }
 
         return result.ToString();
+    }
+
+    /// <summary>True if both hold the same characters, in any order and case (pages can show text in capitals), white space and direction marks aside.</summary>
+    private static bool SameCharacters(string a, string b)
+    {
+        static string Sorted(string text)
+        {
+            var kept = text.Where(c => !char.IsWhiteSpace(c) && c is not ('\u200E' or '\u200F' or '\u061C')).Select(char.ToUpperInvariant).ToArray();
+            Array.Sort(kept);
+            return new string(kept);
+        }
+
+        return string.Equals(Sorted(a), Sorted(b), StringComparison.Ordinal);
     }
 
     private readonly record struct Token(int Start, int End, List<string> Words);

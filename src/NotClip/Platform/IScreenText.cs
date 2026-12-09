@@ -87,6 +87,12 @@ internal interface IScreenTextReader : IDisposable
     /// isn't the one in front, or can't select text).
     /// </summary>
     public Task<bool> CopyInAppAsync();
+
+    /// <summary>
+    /// Takes away the selection <see cref="CopyInAppAsync"/> made in the app once its copy is done: it was only there for
+    /// the copy, and it can cover more on screen than was dragged over (the app selects in its own order).
+    /// </summary>
+    public Task ClearAppSelectionAsync();
 }
 
 /// <summary>Picks the screen-text pieces for the current OS (Windows only for now).</summary>

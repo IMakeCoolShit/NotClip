@@ -28,7 +28,7 @@ internal sealed class ScreenTextOverlay : IDisposable
     private const string HINT = "Drag across text to copy it, or click a line";
     private const string NO_TEXT_HINT = "⚠ Text not made available by app";
     private static readonly TimeSpan _copiedDisplay = TimeSpan.FromMilliseconds(900);
-    private static readonly IBrush _highlightBrush = new SolidColorBrush(Color.Parse("#663D8BFF"));
+    private static readonly IBrush _highlightBrush = new SolidColorBrush(Color.Parse("#5539C27A")); // Green while dragging, as copied but lighter.
     private static readonly IBrush _copiedBrush = new SolidColorBrush(Color.Parse("#7739C27A"));
     private static readonly IBrush _warningBrush = new SolidColorBrush(Color.Parse("#E3B341"));
 
@@ -294,6 +294,7 @@ internal sealed class ScreenTextOverlay : IDisposable
         {
             var text = RtlText.FixCopied(selection.Text) ?? selection.Text;
             var copied = await _controller.CopyScreenTextAsync(text, _reader.CopyInAppAsync);
+            await _reader.ClearAppSelectionAsync();
             ShowHighlight(selection.Boxes, _copiedBrush);
             ShowHint(copied is not null ? $"✓ Copied {Preview(copied)}" : "Couldn't copy: try again", e.Point);
         }
@@ -349,6 +350,8 @@ internal sealed class ScreenTextOverlay : IDisposable
         private const nint WS_EX_TRANSPARENT = 0x20;
         private const nint WS_EX_LAYERED = 0x80000;
         private const nint WS_EX_NO_ACTIVATE = 0x8000000;
+        private const nint HWND_TOPMOST = -1;
+        private const uint SWP_NO_ACTIVATE = 0x0010;
 
         private readonly Canvas _canvas = new();
         private bool _closingForGood;
@@ -400,6 +403,9 @@ internal sealed class ScreenTextOverlay : IDisposable
             SetWindowLongPtr(handle, GWL_EX_STYLE, style | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NO_ACTIVATE);
         }
 
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
+
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
         private static extern nint GetWindowLongPtr(nint window, int index);
 
@@ -447,6 +453,14 @@ internal sealed class ScreenTextOverlay : IDisposable
             if (!IsVisible)
             {
                 Show();
+            }
+
+            // Windows: moved and sized at once, now. Avalonia sizes the window on its next layout pass, which a drag
+            // keeps putting off: the window sat at its new place with its old size, cutting the start of the drag off.
+            if (OperatingSystem.IsWindows() && TryGetPlatformHandle()?.Handle is { } handle)
+            {
+                var scale = ScaleAt(position);
+                SetWindowPos(handle, HWND_TOPMOST, position.X, position.Y, (int)Math.Ceiling(Width * scale), (int)Math.Ceiling(Height * scale), SWP_NO_ACTIVATE);
             }
         }
 

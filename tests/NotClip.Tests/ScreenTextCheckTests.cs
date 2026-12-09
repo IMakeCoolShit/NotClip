@@ -13,6 +13,13 @@ public sealed class ScreenTextCheckTests
     }
 
     [Fact]
+    public void Choose_AppLeftOutAQuoteOnItsOwn_KeepsTheScreensLine()
+    {
+        // Edge's copy of a drag starting at a lone closing quote: its run of words doesn't reach the quote.
+        Assert.Equal("\" ثم [غادر]", ScreenTextCheck.Choose("\" ثم [غادر]", "ثم [غادر]"));
+    }
+
+    [Fact]
     public void Choose_AppBrokeAScreenLine_KeepsItOneLine()
     {
         Assert.Equal("First line Second line", ScreenTextCheck.Choose("First line Second line", "First line\r\nSecond line"));

@@ -207,7 +207,7 @@ internal sealed class WindowsScreenTextTrigger(Func<bool> isEnabled, Func<bool> 
             try
             {
                 var data = Marshal.PtrToStructure<KbdLlHookStruct>(lParam);
-                if ((data.Flags & LLKHF_INJECTED) == 0 && OnKey(data.VkCode, wParam is WM_KEY_DOWN or WM_SYS_KEY_DOWN))
+                if (!((data.Flags & LLKHF_INJECTED) != 0 && OwnInput.IsOwn(data.DwExtraInfo)) && OnKey(data.VkCode, wParam is WM_KEY_DOWN or WM_SYS_KEY_DOWN))
                 {
                     return 1;
                 }
@@ -273,7 +273,7 @@ internal sealed class WindowsScreenTextTrigger(Func<bool> isEnabled, Func<bool> 
             try
             {
                 var data = Marshal.PtrToStructure<MsLlHookStruct>(lParam);
-                if ((data.Flags & LLMHF_INJECTED) == 0 && OnMouse((int)wParam, new PixelPoint(data.Point.X, data.Point.Y)))
+                if (!((data.Flags & LLMHF_INJECTED) != 0 && OwnInput.IsOwn(data.DwExtraInfo)) && OnMouse((int)wParam, new PixelPoint(data.Point.X, data.Point.Y)))
                 {
                     return 1;
                 }
@@ -452,7 +452,7 @@ internal sealed class WindowsScreenTextTrigger(Func<bool> isEnabled, Func<bool> 
     {
         Input[] inputs =
         [
-            new() { Type = INPUT_KEYBOARD, Union = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = (ushort)VK_CONTROL, Flags = KEY_EVENT_F_KEY_UP } } },
+            new() { Type = INPUT_KEYBOARD, Union = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = (ushort)VK_CONTROL, Flags = KEY_EVENT_F_KEY_UP, ExtraInfo = OwnInput.MARKER } } },
             MouseAt(from, MOUSE_EVENT_F_MOVE),
             MouseAt(from, MOUSE_EVENT_F_LEFT_DOWN),
             MouseAt(to, MOUSE_EVENT_F_MOVE),
@@ -475,6 +475,7 @@ internal sealed class WindowsScreenTextTrigger(Func<bool> isEnabled, Func<bool> 
             Dx = (int)Math.Round((point.X - left) * (double)ABSOLUTE_SPAN / (width - 1)),
             Dy = (int)Math.Round((point.Y - top) * (double)ABSOLUTE_SPAN / (height - 1)),
             Flags = flags | MOUSE_EVENT_F_MOVE | MOUSE_EVENT_F_ABSOLUTE | MOUSE_EVENT_F_VIRTUAL_DESK,
+            ExtraInfo = OwnInput.MARKER,
         };
         return new Input { Type = INPUT_MOUSE, Union = new InputUnion { Mouse = mouse } };
     }
