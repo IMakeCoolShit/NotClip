@@ -414,7 +414,10 @@ internal sealed class ScreenTextOverlay : IDisposable
 
         public void ShowBoxes(IReadOnlyList<PixelRect> boxes, IBrush brush)
         {
-            var bounds = boxes.Aggregate((union, box) => union.Union(box));
+            // Over the screen's work area, so a drag only redraws the marks: a window moved at every step (a drag
+            // leftwards) kept showing its old marks until the drag ended.
+            var union = boxes.Aggregate((all, box) => all.Union(box));
+            var bounds = Screens.ScreenFromPoint(union.Position)?.WorkingArea is { } area && area.Contains(union) ? area : union;
             var scale = ScaleAt(bounds.Position);
             _canvas.Children.Clear();
             foreach (var box in boxes)
@@ -447,6 +450,11 @@ internal sealed class ScreenTextOverlay : IDisposable
 
         private void Place(PixelPoint position, double width, double height)
         {
+            if (IsVisible && Position == position && Math.Abs(Width - Math.Max(1, width)) < 0.5 && Math.Abs(Height - Math.Max(1, height)) < 0.5)
+            {
+                return;
+            }
+
             Position = position;
             Width = Math.Max(1, width);
             Height = Math.Max(1, height);

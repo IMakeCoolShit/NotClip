@@ -89,7 +89,7 @@ public sealed class ScreenTextOrderTests
         var boxes = line.Select(character => (PixelRect?)new PixelRect(character.Item2, TOP, character.Item3, HEIGHT)).ToList();
         var rows = Enumerable.Repeat(0, line.Length).ToList();
 
-        var asTold = ScreenTextOrder.ReadingOrder(texts, boxes, rows, 0, line.Length - 1, HEIGHT, new Dictionary<int, bool> { [0] = true });
+        var asTold = ScreenTextOrder.ReadingOrder(texts, boxes, rows, 0, line.Length - 1, HEIGHT, Enumerable.Range(0, line.Length).ToDictionary(i => i, _ => true));
         var guessed = ScreenTextOrder.ReadingOrder(texts, boxes, rows, 0, line.Length - 1, HEIGHT);
 
         Assert.StartsWith("Mach Le", string.Concat(asTold.Select(i => texts[i])), StringComparison.Ordinal);
@@ -99,10 +99,35 @@ public sealed class ScreenTextOrderTests
     [Fact]
     public void ReadingOrder_AppInReadingOrder_Unchanged()
     {
-        // The same line from an app that reports reading order: Edge's pieces, right to left.
-        var pieces = new[] { (34, 37), (21, 33), (5, 20), (0, 4) };
-        var reading = pieces.SelectMany(piece => Enumerable.Range(piece.Item1, piece.Item2 - piece.Item1 + 1)).Select(i => _edgeLine[i]).ToArray();
-        Assert.Equal(string.Concat(reading.Select(character => character.Text)), Read(reading, 0, reading.Length - 1));
+        // "يوم Mac" from an app that reports reading order (Firefox): the Arabic word on the right first, then the English.
+        var line = new[] { ("ي", 120, 10), ("و", 110, 10), ("م", 100, 10), (" ", 90, 10), ("M", 60, 10), ("a", 70, 10), ("c", 80, 10) };
+        var texts = line.Select(character => character.Item1).ToList();
+        var boxes = line.Select(character => (PixelRect?)new PixelRect(character.Item2, TOP, character.Item3, HEIGHT)).ToList();
+        var rows = Enumerable.Repeat(0, line.Length).ToList();
+
+        var order = ScreenTextOrder.ReadingOrder(texts, boxes, rows, 0, line.Length - 1, HEIGHT);
+
+        Assert.Equal(Enumerable.Range(0, line.Length), order);
+    }
+
+    [Fact]
+    public void ReadingOrder_PiecesGivenElementByElement_ReadsRightToLeft()
+    {
+        // Edge, for a line split by a highlighted word: each element's text on its own, "Design", "موعد ", "يوم Review", "Zoom".
+        var line = new[]
+        {
+            ("D", 70, 10), ("e", 80, 10),
+            ("م", 120, 10), ("و", 110, 10), (" ", 100, 10),
+            (" ", 60, 10), ("ي", 50, 10), (" ", 40, 10), ("R", 20, 10), ("v", 30, 10),
+            ("Z", 0, 10), ("m", 10, 10),
+        };
+        var texts = line.Select(character => character.Item1).ToList();
+        var boxes = line.Select(character => (PixelRect?)new PixelRect(character.Item2, TOP, character.Item3, HEIGHT)).ToList();
+        var rows = Enumerable.Repeat(0, line.Length).ToList();
+
+        var order = ScreenTextOrder.ReadingOrder(texts, boxes, rows, 0, line.Length - 1, HEIGHT, Enumerable.Range(0, line.Length).ToDictionary(i => i, _ => true));
+
+        Assert.Equal("مو De ي ZmRv", string.Concat(order.Select(i => texts[i])));
     }
 
     [Fact]

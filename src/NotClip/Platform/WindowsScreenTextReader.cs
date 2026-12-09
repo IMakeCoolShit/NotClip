@@ -315,21 +315,33 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         var ranges = new List<IUIAutomationTextRange>();
         if (pattern.GetVisibleRanges() is { } visible)
         {
+            // Everything from the first visible stretch to the last, widened to whole lines: browsers leave pieces of a
+            // line out of the stretches they list (a line split by a highlighted word gave only its last piece), and
+            // give them out of order. What isn't on screen has no box and is left out when read.
+            IUIAutomationTextRange? all = null;
             for (var i = 0; i < visible.Length; i++)
             {
-                // Widened to whole lines, stretches can overlap (browsers give one a line): each starts where the last ended.
                 var range = WholeLines(visible.GetElement(i));
-                if (ranges.Count > 0 && range.CompareEndpoints(ENDPOINT_START, ranges[^1], ENDPOINT_END) < 0)
+                if (all is null)
                 {
-                    if (range.CompareEndpoints(ENDPOINT_END, ranges[^1], ENDPOINT_END) <= 0)
-                    {
-                        continue;
-                    }
-
-                    range.MoveEndpointByRange(ENDPOINT_START, ranges[^1], ENDPOINT_END);
+                    all = range;
+                    continue;
                 }
 
-                ranges.Add(range);
+                if (range.CompareEndpoints(ENDPOINT_START, all, ENDPOINT_START) < 0)
+                {
+                    all.MoveEndpointByRange(ENDPOINT_START, range, ENDPOINT_START);
+                }
+
+                if (range.CompareEndpoints(ENDPOINT_END, all, ENDPOINT_END) > 0)
+                {
+                    all.MoveEndpointByRange(ENDPOINT_END, range, ENDPOINT_END);
+                }
+            }
+
+            if (all is not null)
+            {
+                ranges.Add(all);
             }
         }
 
@@ -600,13 +612,23 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
         var selectedRows = Enumerable.Range(first, lastSelected - first + 1).Where(i => selected[i]).Select(i => rowOf[i]).ToHashSet();
         var lineIndexes = Enumerable.Range(0, characters.Count).Where(i => rowOf[i] >= 0 && selectedRows.Contains(rowOf[i])).ToList();
         var (lineFirst, lineLast) = (Math.Min(first, lineIndexes.Min()), Math.Max(lastSelected, lineIndexes.Max()));
-        var directions = RowDirections(characters, boxes, rowOf, lineFirst, lineLast);
+        var directions = Directions(characters, boxes, rowOf, lineFirst, lineLast);
         var reading = ScreenTextOrder.ReadingOrder(texts, boxes, rowOf, lineFirst, lineLast, lineHeight, directions);
         var from = reading.FindIndex(i => selected[i]);
         var to = reading.FindLastIndex(i => selected[i]);
+        var previousIndex = -1;
         foreach (var i in reading.Skip(from).Take(to - from + 1))
         {
             var character = characters[i].Text;
+
+            // Two spaces brought together by putting the line in reading order (not side by side in the app) are one.
+            var joinedSpace = character == " " && text.Length > 0 && text[^1] == ' ' && previousIndex != i - 1;
+            previousIndex = i;
+            if (joinedSpace)
+            {
+                continue;
+            }
+
             if (!selected[i])
             {
                 // Spaces and line breaks between selected text are kept; skipped-over words are not.
@@ -651,34 +673,48 @@ internal sealed class WindowsScreenTextReader(Func<bool> leftToRight) : IScreenT
     }
 
     /// <summary>
-    /// Which lines run right to left, as the app says (the direction of the paragraph a line is in, so a line of mostly
-    /// English words in an Arabic paragraph is still right to left). Lines the app says nothing about are left out.
+    /// Each character's direction (true for right to left) as the app gives it: its paragraph's. Asked once for a whole
+    /// line, and only where a line holds paragraphs of both directions, character by character.
     /// </summary>
-    private static Dictionary<int, bool> RowDirections(List<CharBox> characters, PixelRect?[] boxes, int[] rowOf, int first, int last)
+    private static Dictionary<int, bool> Directions(List<CharBox> characters, PixelRect?[] boxes, int[] rowOf, int first, int last)
     {
         var directions = new Dictionary<int, bool>();
-        for (var i = first; i <= last; i++)
+        foreach (var row in Enumerable.Range(first, last - first + 1).Where(i => boxes[i] is not null && rowOf[i] >= 0).GroupBy(i => rowOf[i]))
         {
-            if (boxes[i] is null || rowOf[i] < 0 || directions.ContainsKey(rowOf[i]) || string.IsNullOrWhiteSpace(characters[i].Text))
+            var indexes = row.ToList();
+            var line = characters[indexes[0]].Range.Clone();
+            line.MoveEndpointByRange(ENDPOINT_END, characters[indexes[^1]].Range, ENDPOINT_END);
+            if (Direction(line) is { } whole)
             {
+                indexes.ForEach(i => directions[i] = whole);
                 continue;
             }
 
-            try
+            foreach (var i in indexes.Where(i => !string.IsNullOrWhiteSpace(characters[i].Text)))
             {
-                // A number, or a "mixed" or "not supported" object when the app can't say.
-                if (characters[i].Range.GetAttributeValue(TEXT_FLOW_DIRECTIONS_ATTRIBUTE_ID) is int flow)
+                if (Direction(characters[i].Range) is { } own)
                 {
-                    directions[rowOf[i]] = (flow & FLOW_RIGHT_TO_LEFT) != 0;
+                    directions[i] = own;
                 }
-            }
-            catch (Exception ex) when (ex is COMException or NotImplementedException or InvalidCastException)
-            {
-                Trace.TraceWarning($"Reading a line's direction failed: {ex.Message}");
             }
         }
 
         return directions;
+    }
+
+    /// <summary>True for right to left, false for left to right, null where the app can't say or the text is mixed.</summary>
+    private static bool? Direction(IUIAutomationTextRange range)
+    {
+        try
+        {
+            // A number, or a "mixed" or "not supported" object.
+            return range.GetAttributeValue(TEXT_FLOW_DIRECTIONS_ATTRIBUTE_ID) is int flow ? (flow & FLOW_RIGHT_TO_LEFT) != 0 : null;
+        }
+        catch (Exception ex) when (ex is COMException or NotImplementedException or InvalidCastException)
+        {
+            Trace.TraceWarning($"Reading the text's direction failed: {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>
