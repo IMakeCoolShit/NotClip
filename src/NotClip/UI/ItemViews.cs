@@ -23,6 +23,8 @@ internal sealed class HistoryItemView(string key, ClipboardSnapshot snapshot, st
 
     public string Preview => Snapshot.Preview;
 
+    public FlowDirection PreviewDirection => TextDirection.Of(Preview);
+
     public Bitmap? Thumbnail => Snapshot.Thumbnail;
 
     public bool HasThumbnail => Thumbnail is not null;
@@ -63,6 +65,8 @@ internal sealed class PickerItemView(int number, ClipboardSnapshot snapshot, str
     public bool HasNumber => Number.Length > 0;
 
     public string Preview => Snapshot.Preview;
+
+    public FlowDirection PreviewDirection => TextDirection.Of(Preview);
 
     public string When { get; } = when;
 
@@ -212,6 +216,8 @@ internal sealed class DrawerCardView(int number, Guid folderId, Guid bookmarkId,
 
     public string Preview => Snapshot.Preview;
 
+    public FlowDirection PreviewDirection => TextDirection.Of(Preview);
+
     public Bitmap? Thumbnail => Snapshot.Thumbnail;
 
     public bool HasThumbnail => Thumbnail is not null;
@@ -343,6 +349,8 @@ internal sealed class DrawerCardView(int number, Guid folderId, Guid bookmarkId,
         ClipboardContentKind.Files => string.Join('\n', Snapshot.Files.Select(file => Path.GetFileName(file.TrimEnd('/', '\\')))),
         _ => Snapshot.Preview,
     };
+
+    public FlowDirection BodyDirection => TextDirection.Of(Body);
 
     public string Footer => clock is not null ? $"{clock.Offset} · {clock.ZoneName}" : swatch is { } shown ? ColorText.Rgb(shown) : _link is not null ? _link.Host : Snapshot.Kind switch
     {

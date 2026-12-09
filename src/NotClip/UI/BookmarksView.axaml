@@ -156,7 +156,7 @@
                         <!-- Content -->
                         <Panel Grid.Row="1">
                           <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" IsVisible="{Binding HasThumbnail}" />
-                          <TextBlock Classes="cardText" Text="{Binding Body}" Margin="14,12,14,4" IsVisible="{Binding ShowBodyText}" />
+                          <TextBlock Classes="cardText" Text="{Binding Body}" FlowDirection="{Binding BodyDirection}" TextAlignment="Left" Margin="14,12,14,4" IsVisible="{Binding ShowBodyText}" />
                           <StackPanel Classes="zoneFace" IsVisible="{Binding IsZone}">
                             <TextBlock Classes="zoneCity" Text="{Binding ZoneCity}" />
                             <TextBlock Classes="zoneTime" Text="{Binding ZoneTime}" />

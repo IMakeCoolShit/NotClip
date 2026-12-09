@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using NotClip.Core;
@@ -21,12 +22,13 @@ internal sealed class ScreenTextOverlay : IDisposable
     /// Chrome and Edge build what they share with accessibility only once asked: the first check over them finds no text.
     /// A place without text is checked again this many times while Ctrl is held, even if the pointer stays put.
     /// </summary>
-    private const int MAX_RECHECKS = 6;
+    private const int MAX_RECHECKS = 20;
     private static readonly TimeSpan _recheckDelay = TimeSpan.FromMilliseconds(150);
     private const int HINT_OFFSET_PX = 18;
     private const int MIN_AREA_HEIGHT_PX = 24;
     private const string HINT = "Drag across text to copy it, or click a line";
     private const string NO_TEXT_HINT = "⚠ Text not made available by app";
+    private const string COPIED_HINT = "✓ Copied";
     private static readonly TimeSpan _copiedDisplay = TimeSpan.FromMilliseconds(900);
     private static readonly IBrush _highlightBrush = new SolidColorBrush(Color.Parse("#5539C27A")); // Green while dragging, as copied but lighter.
     private static readonly IBrush _copiedBrush = new SolidColorBrush(Color.Parse("#7739C27A"));
@@ -154,7 +156,9 @@ internal sealed class ScreenTextOverlay : IDisposable
                 }
 
                 _trigger.LetAppSelect = place.AppSelects;
-                var noText = !place.TextShared && place.AppSelects;
+                // A browser shares a page's text only once asked (a big page takes over half a second): said to have none
+                // only once it still hasn't after every recheck.
+                var noText = !place.TextShared && place.AppSelects && _rechecks >= MAX_RECHECKS;
                 if (noText != _noText && noText)
                 {
                     Trace.TraceInformation($"Hold-Ctrl at {at}: text not made available by the app there.");
@@ -271,7 +275,7 @@ internal sealed class ScreenTextOverlay : IDisposable
                     ShowHighlight(lines?.Boxes is { Count: > 0 } boxes ? boxes : [DraggedArea(_pressedAt, e.Point)], _copiedBrush);
                 }
 
-                ShowHint(fromApp is not null ? $"✓ Copied {Preview(fromApp)}" : "Nothing selected to copy", e.Point);
+                ShowHint(fromApp is not null ? COPIED_HINT : "Nothing selected to copy", e.Point, quote: fromApp);
                 _fade.Stop();
                 _fade.Start();
             }
@@ -296,7 +300,7 @@ internal sealed class ScreenTextOverlay : IDisposable
             var copied = await _controller.CopyScreenTextAsync(text, _reader.CopyInAppAsync);
             await _reader.ClearAppSelectionAsync();
             ShowHighlight(selection.Boxes, _copiedBrush);
-            ShowHint(copied is not null ? $"✓ Copied {Preview(copied)}" : "Couldn't copy: try again", e.Point);
+            ShowHint(copied is not null ? COPIED_HINT : "Couldn't copy: try again", e.Point, quote: copied);
         }
 
         _fade.Stop();
@@ -311,7 +315,6 @@ internal sealed class ScreenTextOverlay : IDisposable
         return new PixelRect(Math.Min(a.X, b.X), top - (height == MIN_AREA_HEIGHT_PX ? MIN_AREA_HEIGHT_PX / 2 : 0), Math.Max(Math.Abs(a.X - b.X), 1), height);
     }
 
-    private static string Preview(string text) => $"“{ClipboardHistory.Preview(text)}”";
 
     private void Fade()
     {
@@ -327,9 +330,9 @@ internal sealed class ScreenTextOverlay : IDisposable
         }
     }
 
-    private void ShowHint(string message, PixelPoint near, bool warning = false)
+    private void ShowHint(string message, PixelPoint near, bool warning = false, string? quote = null)
     {
-        _hint.ShowHint(message, new PixelPoint(near.X + HINT_OFFSET_PX, near.Y + HINT_OFFSET_PX), warning);
+        _hint.ShowHint(message, new PixelPoint(near.X + HINT_OFFSET_PX, near.Y + HINT_OFFSET_PX), warning, quote);
     }
 
     private void ShowHighlight(IReadOnlyList<PixelRect> boxes, IBrush brush)
@@ -431,8 +434,27 @@ internal sealed class ScreenTextOverlay : IDisposable
             Place(bounds.Position, bounds.Width / scale, bounds.Height / scale);
         }
 
-        public void ShowHint(string message, PixelPoint at, bool warning)
+        /// <summary>The hint, with <paramref name="quote"/> (what was copied) after it, laid out in its own direction.</summary>
+        public void ShowHint(string message, PixelPoint at, bool warning, string? quote = null)
         {
+            Control content = new TextBlock { Text = message, Foreground = Brushes.White, FontSize = 12.5, MaxWidth = 420, TextTrimming = TextTrimming.CharacterEllipsis };
+            if (quote is not null)
+            {
+                var preview = ClipboardHistory.Preview(quote);
+                content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 4,
+                    Children =
+                    {
+                        content,
+                        new TextBlock { Text = "“", Foreground = Brushes.White, FontSize = 12.5 },
+                        new TextBlock { Text = preview, FlowDirection = TextDirection.Of(preview), Foreground = Brushes.White, FontSize = 12.5, MaxWidth = 360, TextTrimming = TextTrimming.CharacterEllipsis },
+                        new TextBlock { Text = "”", Foreground = Brushes.White, FontSize = 12.5 },
+                    },
+                };
+            }
+
             var pill = new Border
             {
                 Background = new SolidColorBrush(Color.Parse("#F21C1F29")),
@@ -440,7 +462,7 @@ internal sealed class ScreenTextOverlay : IDisposable
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(10, 6),
-                Child = new TextBlock { Text = message, Foreground = Brushes.White, FontSize = 12.5, MaxWidth = 420, TextTrimming = TextTrimming.CharacterEllipsis },
+                Child = content,
             };
             pill.Measure(Size.Infinity);
             _canvas.Children.Clear();

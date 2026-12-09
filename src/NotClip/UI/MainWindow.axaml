@@ -205,7 +205,7 @@
                           <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                          <TextBlock Classes="body" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="body" Text="{Binding Preview}" FlowDirection="{Binding PreviewDirection}" TextAlignment="Left" TextTrimming="CharacterEllipsis" />
                           <TextBlock Classes="muted small" Text="{Binding Meta}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                       </Grid>

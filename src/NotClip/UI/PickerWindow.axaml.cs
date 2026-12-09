@@ -230,6 +230,7 @@ internal sealed partial class PickerWindow : Window
         var item = _items[index];
         item.IsSelected = true;
         PreviewText.Text = item.FullText;
+        PreviewText.FlowDirection = TextDirection.Of(item.FullText);
         Dispatcher.UIThread.Post(() => ItemsList.ContainerFromIndex(index)?.BringIntoView(), DispatcherPriority.Loaded);
     }
 
