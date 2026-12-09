@@ -279,7 +279,7 @@ internal sealed class PasteController : IDisposable
         var kept = first;
         try
         {
-            if (await ReadAppCopyAsync(copyInApp) is { } app)
+            if (await ReadAppCopyAsync(copyInApp, quick) is { } app)
             {
                 // The app's copy replaced NotClip's on the clipboard: what's chosen goes back.
                 var chosen = Finish(ScreenTextCheck.Choose(ours, app.Text));
@@ -316,7 +316,12 @@ internal sealed class PasteController : IDisposable
     }
 
     /// <summary>What the app put on the clipboard when asked to copy, or null if it didn't within a moment.</summary>
-    private async Task<ClipboardSnapshot?> ReadAppCopyAsync(Func<Task<bool>> copyInApp)
+    /// <remarks>
+    /// <paramref name="ownText"/>: what NotClip itself just put on the clipboard. Its write can show as a change only
+    /// after the app was asked to copy; taken for the app's copy, the check ended early and the app's copy, landing
+    /// later, was left on the clipboard. So that text is passed over and the app's is waited for.
+    /// </remarks>
+    private async Task<ClipboardSnapshot?> ReadAppCopyAsync(Func<Task<bool>> copyInApp, string? ownText = null)
     {
         try
         {
@@ -326,18 +331,24 @@ internal sealed class PasteController : IDisposable
                 return null;
             }
 
-            for (var waited = 0; _clipboard.ChangeCount == before; waited += AppConstants.APP_COPY_POLL_MS)
+            for (var waited = 0; waited < AppConstants.APP_COPY_TIMEOUT_MS; waited += AppConstants.APP_COPY_POLL_MS)
             {
-                if (waited >= AppConstants.APP_COPY_TIMEOUT_MS)
+                if (_clipboard.ChangeCount is { } now && now != before)
                 {
-                    return null;
+                    await Task.Delay(AppConstants.CLIPBOARD_SETTLE_MS);
+                    var copy = await _clipboard.CaptureAsync();
+                    if (ownText is null || copy?.Text != ownText)
+                    {
+                        return copy;
+                    }
+
+                    before = now; // NotClip's own write, seen late: the app's copy is still to come.
                 }
 
                 await Task.Delay(AppConstants.APP_COPY_POLL_MS);
             }
 
-            await Task.Delay(AppConstants.CLIPBOARD_SETTLE_MS);
-            return await _clipboard.CaptureAsync();
+            return null;
         }
         catch (Exception ex)
         {
