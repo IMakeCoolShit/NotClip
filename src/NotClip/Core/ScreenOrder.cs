@@ -8,6 +8,7 @@ namespace NotClip.Core;
 internal static class ScreenOrder
 {
     private const char WORD_SEPARATOR = ' ';
+    private static readonly char[] _mentionSigns = ['@', '#'];
 
     private enum Direction
     {
@@ -21,10 +22,11 @@ internal static class ScreenOrder
     {
         if (!RtlText.HasRtl(line))
         {
-            return line;
+            // A mention picked out of a right-to-left line on its own still comes with its sign after the name.
+            return string.Join(WORD_SEPARATOR, line.Split(WORD_SEPARATOR).Select(MentionFirst));
         }
 
-        var words = line.Split(WORD_SEPARATOR, StringSplitOptions.RemoveEmptyEntries);
+        var words = line.Split(WORD_SEPARATOR, StringSplitOptions.RemoveEmptyEntries).Select(MentionFirst).ToArray();
         // A line's direction is its first letter's, as apps lay out text (dir="auto", plain text boxes).
         var paragraph = line.EnumerateRunes().Select(rune => RtlText.LetterDirection(rune.ToString())).FirstOrDefault(rtl => rtl is not null) == true
             ? Direction.RightToLeft : Direction.LeftToRight;
@@ -83,6 +85,27 @@ internal static class ScreenOrder
         }
 
         return resolved;
+    }
+
+    /// <summary>
+    /// Chrome and Edge give a mention in a right-to-left line ("@Sara") with its sign after the name, where it's drawn:
+    /// the sign goes back in front. A trailing punctuation mark after the sign (a comma) stays at the end.
+    /// </summary>
+    private static string MentionFirst(string word)
+    {
+        var end = word.Length;
+        while (end > 0 && char.IsPunctuation(word[end - 1]) && !_mentionSigns.Contains(word[end - 1]))
+        {
+            end--;
+        }
+
+        if (end < 2 || !_mentionSigns.Contains(word[end - 1]) || RtlText.HasRtl(word) || !char.IsLetterOrDigit(word[end - 2])
+            || _mentionSigns.Contains(word[0]))
+        {
+            return word;
+        }
+
+        return word[end - 1] + word[..(end - 1)] + word[end..];
     }
 
     private static Direction Of(string word) =>
