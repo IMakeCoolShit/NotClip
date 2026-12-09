@@ -214,38 +214,42 @@ internal sealed class PasteController : IDisposable
 
     /// <summary>
     /// Copies text read off the screen, checked against the app's own copy: <paramref name="copyInApp"/> has the app copy
-    /// the same text, which is read and compared (<see cref="ScreenTextCheck.Choose"/>) without entering history. Returns
-    /// what was copied, or null if the clipboard couldn't be written.
+    /// the same text, which is read and compared (<see cref="ScreenTextCheck.Choose"/>) without entering history. Text
+    /// NotClip read itself goes on the clipboard at once; the check runs after it, puts back what it chose (the app's
+    /// copy lands on the clipboard too), then <paramref name="afterCheck"/> runs. Returns what was copied first, or null
+    /// if the clipboard couldn't be written.
     /// </summary>
-    public async Task<string?> CopyScreenTextAsync(string ours, Func<Task<bool>> copyInApp)
+    public async Task<string?> CopyScreenTextAsync(string ours, Func<Task<bool>> copyInApp, Func<Task>? afterCheck = null)
     {
         await _pasteGate.WaitAsync();
         _watcher.BeginOwnWrite(); // The app's copy is only a check: it mustn't be recorded as a copy of its own.
+        var handedOver = false;
         try
         {
-            var app = await ReadAppCopyAsync(copyInApp);
-            // Only text goes back: the app's other formats can hold more than was dragged over (pictures, side panels).
-            // Plain text has no direction of its own, so right-to-left lines are marked to paste as they were on screen.
-            var chosen = ScreenTextCheck.Choose(ours, app?.Text);
-            if (chosen.Length == 0)
+            if (ours.Trim().Length == 0)
+            {
+                // Nothing read by NotClip (the app selected the text itself): its copy is all there is, so it's waited for.
+                var chosen = Finish(ScreenTextCheck.Choose(ours, (await ReadAppCopyAsync(copyInApp))?.Text));
+                if (chosen.Length == 0 || await _clipboard.CreateTextSnapshotAsync(chosen) is not { } only)
+                {
+                    return null;
+                }
+
+                await WriteClipboardAsync(only);
+                _history.Record(only, enqueue: false);
+                return chosen;
+            }
+
+            var quick = Finish(ScreenTextCheck.Choose(ours, null));
+            if (await _clipboard.CreateTextSnapshotAsync(quick) is not { } first)
             {
                 return null;
             }
 
-            if (RtlText.HasRtl(chosen))
-            {
-                chosen = RtlText.KeepDirection(chosen);
-            }
-
-            var snapshot = await _clipboard.CreateTextSnapshotAsync(chosen);
-            if (snapshot is null)
-            {
-                return null;
-            }
-
-            await WriteClipboardAsync(snapshot);
-            _history.Record(snapshot, enqueue: false);
-            return chosen;
+            await WriteClipboardAsync(first);
+            handedOver = true;
+            _ = CheckAgainstAppAsync(ours, quick, first, copyInApp, afterCheck);
+            return quick;
         }
         catch (Exception ex)
         {
@@ -254,8 +258,60 @@ internal sealed class PasteController : IDisposable
         }
         finally
         {
+            if (!handedOver)
+            {
+                _watcher.EndOwnWrite();
+                _pasteGate.Release();
+                if (afterCheck is not null)
+                {
+                    await afterCheck();
+                }
+            }
+        }
+    }
+
+    /// <summary>Plain text has no direction of its own: right-to-left lines are marked to paste as they were on screen.</summary>
+    private static string Finish(string text) => RtlText.HasRtl(text) ? RtlText.KeepDirection(text) : text;
+
+    /// <summary>The app's copy of what was just copied, compared with NotClip's; the clipboard then holds the one chosen.</summary>
+    private async Task CheckAgainstAppAsync(string ours, string quick, ClipboardSnapshot first, Func<Task<bool>> copyInApp, Func<Task>? afterCheck)
+    {
+        var kept = first;
+        try
+        {
+            if (await ReadAppCopyAsync(copyInApp) is { } app)
+            {
+                // The app's copy replaced NotClip's on the clipboard: what's chosen goes back.
+                var chosen = Finish(ScreenTextCheck.Choose(ours, app.Text));
+                if (chosen != quick && await _clipboard.CreateTextSnapshotAsync(chosen) is { } better)
+                {
+                    kept = better;
+                }
+
+                await WriteClipboardAsync(kept);
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Checking screen text against the app's copy failed: {ex.Message}");
+        }
+        finally
+        {
             _watcher.EndOwnWrite();
             _pasteGate.Release();
+        }
+
+        _history.Record(kept, enqueue: false);
+        if (afterCheck is not null)
+        {
+            try
+            {
+                await afterCheck();
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Tidying up after the app's copy failed: {ex.Message}");
+            }
         }
     }
 

@@ -303,8 +303,7 @@ internal sealed class ScreenTextOverlay : IDisposable
         else
         {
             var text = RtlText.FixCopied(selection.Text) ?? selection.Text;
-            var copied = await _controller.CopyScreenTextAsync(text, _reader.CopyInAppAsync);
-            await _reader.ClearAppSelectionAsync();
+            var copied = await _controller.CopyScreenTextAsync(text, _reader.CopyInAppAsync, _reader.ClearAppSelectionAsync);
             ShowHighlight(selection.Boxes, _copiedBrush);
             ShowCopied(copied is not null, "Couldn't copy: try again", e.Point);
         }
